@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `wrangler dev`. Never commit .dev.vars.
+# Phase 2 (not used yet):
+# SUPABASE_URL=
+# SUPABASE_JWKS_URL=

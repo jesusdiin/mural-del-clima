@@ -1,0 +1,8 @@
+node_modules
+dist
+.wrangler
+coverage
+playwright-report
+test-results
+mural-back/drizzle
+package-lock.json

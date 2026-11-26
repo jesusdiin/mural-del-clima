@@ -1,0 +1,27 @@
+{
+    "name": "mural-back",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "wrangler dev --port 8787",
+        "deploy": "wrangler deploy",
+        "build": "wrangler deploy --dry-run --outdir dist",
+        "typecheck": "tsc -p tsconfig.json",
+        "cf-typegen": "wrangler types",
+        "db:generate": "drizzle-kit generate",
+        "db:migrate": "drizzle-kit migrate"
+    },
+    "dependencies": {
+        "@mural/shared": "*",
+        "drizzle-orm": "^0.45.4",
+        "partyserver": "^0.5.10",
+        "postgres": "^4.1.1",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@cloudflare/workers-types": "^5.20261125.1",
+        "drizzle-kit": "^0.31.11",
+        "wrangler": "^4.168.0"
+    }
+}

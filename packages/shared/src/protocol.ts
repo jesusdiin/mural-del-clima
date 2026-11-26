@@ -1,0 +1,97 @@
+import { z } from 'zod';
+import {
+    cardStateSchema,
+    colorSchema,
+    coordSchema,
+    idSchema,
+    participantNameSchema,
+    participantSchema,
+} from './domain';
+
+/**
+ * Realtime protocol v1.
+ * Every message carries `v` so the protocol can evolve without silent breakage.
+ * Only the messages the prototype needs are defined; see docs/protocol.md for the roadmap.
+ */
+export const PROTOCOL_VERSION = 1;
+const v = z.literal(PROTOCOL_VERSION);
+
+// ---------- Client → Server ----------
+
+export const clientMessageSchema = z.discriminatedUnion('type', [
+    z.object({ v, type: z.literal('room:hello'), name: participantNameSchema, color: colorSchema }),
+    z.object({ v, type: z.literal('card:grab'), cardId: idSchema }),
+    z.object({ v, type: z.literal('card:move'), cardId: idSchema, x: coordSchema, y: coordSchema }),
+    z.object({
+        v,
+        type: z.literal('card:release'),
+        cardId: idSchema,
+        x: coordSchema,
+        y: coordSchema,
+        rotation: coordSchema,
+    }),
+    z.object({ v, type: z.literal('player:cursor'), x: coordSchema, y: coordSchema }),
+]);
+export type ClientMessage = z.infer<typeof clientMessageSchema>;
+export type ClientMessageType = ClientMessage['type'];
+
+// ---------- Server → Client ----------
+
+export const errorCodeSchema = z.enum([
+    'bad_message',
+    'too_large',
+    'rate_limited',
+    'not_found',
+    'locked',
+    'not_owner',
+    'room_full',
+]);
+export type ErrorCode = z.infer<typeof errorCodeSchema>;
+
+export const serverMessageSchema = z.discriminatedUnion('type', [
+    z.object({
+        v,
+        type: z.literal('room:state'),
+        seq: z.number().int(),
+        selfId: idSchema,
+        cards: z.array(cardStateSchema),
+        participants: z.array(participantSchema),
+    }),
+    z.object({
+        v,
+        type: z.literal('room:presence'),
+        event: z.enum(['joined', 'left', 'updated']),
+        participant: participantSchema,
+    }),
+    z.object({
+        v,
+        type: z.literal('card:updated'),
+        seq: z.number().int(),
+        by: idSchema,
+        card: cardStateSchema,
+    }),
+    z.object({ v, type: z.literal('player:cursor'), id: idSchema, x: coordSchema, y: coordSchema }),
+    z.object({
+        v,
+        type: z.literal('error'),
+        code: errorCodeSchema,
+        ref: z.string().max(64).optional(),
+    }),
+]);
+export type ServerMessage = z.infer<typeof serverMessageSchema>;
+export type ServerMessageOf<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
+
+type WithoutVersion<T> = T extends unknown ? Omit<T, 'v'> : never;
+
+/** Builds a client message with the current protocol version filled in. */
+export function clientMsg(body: WithoutVersion<ClientMessage>): ClientMessage {
+    return { v: PROTOCOL_VERSION, ...body } as ClientMessage;
+}
+
+export function parseJson(raw: string): unknown {
+    try {
+        return JSON.parse(raw) as unknown;
+    } catch {
+        return undefined;
+    }
+}
