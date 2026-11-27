@@ -15,6 +15,10 @@ import {
  * Persistent model (Supabase Postgres). Phase 1 only defines the core tables so the
  * realtime model has somewhere to land later; the Worker does not query them yet.
  * `user_id` references auth.users (managed by Supabase Auth), kept as a plain uuid here.
+ *
+ * Every table has RLS enabled and, for now, no policies: the anon/authenticated roles that
+ * the Supabase Data API uses can't read or write anything. Only the backend (postgres role,
+ * which bypasses RLS) will access these tables. Add policies when the client needs access.
  */
 
 export const sessionStatus = pgEnum('session_status', ['draft', 'live', 'paused', 'finished']);
@@ -27,7 +31,7 @@ export const muralTemplates = pgTable('mural_templates', {
     /** Card content and batches, validated by `muralTemplateSchema` in @mural/shared. */
     definition: jsonb('definition').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+}).enableRLS();
 
 export const sessions = pgTable(
     'sessions',
@@ -42,8 +46,12 @@ export const sessions = pgTable(
         createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
         expiresAt: timestamp('expires_at', { withTimezone: true }),
     },
-    (t) => [uniqueIndex('sessions_code_idx').on(t.code)],
-);
+    (t) => [
+        uniqueIndex('sessions_code_idx').on(t.code),
+        // Postgres doesn't index foreign keys automatically.
+        index('sessions_template_idx').on(t.templateId),
+    ],
+).enableRLS();
 
 export const sessionParticipants = pgTable(
     'session_participants',
@@ -60,7 +68,7 @@ export const sessionParticipants = pgTable(
         joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
     },
     (t) => [index('session_participants_session_idx').on(t.sessionId)],
-);
+).enableRLS();
 
 /** Periodic copies of the authoritative room state (cards, connections, drawings). */
 export const sessionSnapshots = pgTable(
@@ -76,7 +84,7 @@ export const sessionSnapshots = pgTable(
         createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     },
     (t) => [index('session_snapshots_session_idx').on(t.sessionId, t.seq)],
-);
+).enableRLS();
 
 export const sessionsRelations = relations(sessions, ({ one, many }) => ({
     template: one(muralTemplates, {

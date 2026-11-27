@@ -9,8 +9,9 @@
     },
     "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MuralRoom"] }],
     "vars": {
-        // Comma-separated. Empty allows any origin (local dev only).
-        "ALLOWED_ORIGINS": "",
+        // Browser origins allowed to use the API and open sockets (comma-separated).
+        // localhost:5173 is the Vite dev server; empty would allow any origin.
+        "ALLOWED_ORIGINS": "https://mural-del-clima.vercel.app,http://localhost:5173",
     },
     // Phase 2: assets and exports.
     // "r2_buckets": [{ "binding": "ASSETS_BUCKET", "bucket_name": "mural-assets" }],
