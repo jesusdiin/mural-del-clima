@@ -10,6 +10,7 @@ import {
     type Participant,
     type ServerMessage,
 } from '@mural/shared';
+import { DrawingState, type InkSnapshot } from './drawing-state';
 import { generateKey, hashKey, verifyKey } from './facilitator-key';
 import { RoomState, type RoomSnapshot } from './room-state';
 import { TokenBucket } from './rate-limit';
@@ -32,7 +33,10 @@ const STORAGE_KEYS = {
     room: 'room',
 } as const;
 
-function isSnapshot(value: unknown): value is RoomSnapshot {
+/** Everything persisted for a room under STORAGE_KEYS.room. */
+type PersistedRoom = RoomSnapshot & Partial<InkSnapshot>;
+
+function isSnapshot(value: unknown): value is PersistedRoom {
     return (
         typeof value === 'object' &&
         value !== null &&
@@ -51,6 +55,7 @@ export class MuralRoom extends Server<Cloudflare.Env> {
     static override options = { hibernate: false };
 
     private room!: RoomState;
+    private ink!: DrawingState;
     private created = false;
     private facilitatorKeyHash: string | null = null;
     private persistTimer: ReturnType<typeof setTimeout> | null = null;
@@ -66,6 +71,12 @@ export class MuralRoom extends Server<Cloudflare.Env> {
         this.room = isSnapshot(saved)
             ? RoomState.fromSnapshot(DEMO_TEMPLATE, saved)
             : RoomState.create(DEMO_TEMPLATE);
+        // Snapshots written before ink existed have no strokes/connections.
+        this.ink = new DrawingState(
+            isSnapshot(saved)
+                ? { strokes: saved.strokes ?? [], connections: saved.connections ?? [] }
+                : undefined,
+        );
     }
 
     /**
@@ -119,6 +130,7 @@ export class MuralRoom extends Server<Cloudflare.Env> {
             participants: this.participants(),
             releasedBatches: this.room.releasedBatches,
             batchCount: this.room.batchCount,
+            ...this.ink.snapshot(),
         });
     }
 
@@ -150,6 +162,7 @@ export class MuralRoom extends Server<Cloudflare.Env> {
         for (const card of this.room.releaseAllBy(connection.id)) {
             this.broadcastCard(card, connection.id);
         }
+        this.broadcastDiscarded(this.ink.discardAllBy(connection.id));
         const participant = connection.state?.participant;
         if (participant) {
             this.broadcastJson({ v: 1, type: 'room:presence', event: 'left', participant });
@@ -208,6 +221,111 @@ export class MuralRoom extends Server<Cloudflare.Env> {
                 return;
             case 'batch:release':
                 return this.releaseBatch(connection, participant, m.batch);
+            case 'drawing:start':
+            case 'drawing:update':
+            case 'drawing:end':
+            case 'drawing:remove':
+            case 'connection:remove':
+                return this.handleInk(connection, m);
+        }
+    }
+
+    /** Ink: live strokes go to the others; commits and removals go to everyone. */
+    private handleInk(
+        connection: Connection,
+        m: Extract<
+            ClientMessage,
+            {
+                type:
+                    | 'drawing:start'
+                    | 'drawing:update'
+                    | 'drawing:end'
+                    | 'drawing:remove'
+                    | 'connection:remove';
+            }
+        >,
+    ): void {
+        const by = connection.id;
+        switch (m.type) {
+            case 'drawing:start': {
+                const r = this.ink.start(by, m.strokeId, m.tool, m.color, m.x, m.y);
+                if (!r.ok) {
+                    this.reject(connection, r.code, m.strokeId);
+                    return this.send(connection, {
+                        v: 1,
+                        type: 'drawing:discarded',
+                        strokeId: m.strokeId,
+                    });
+                }
+                this.broadcastDiscarded(r.discarded);
+                const { id, tool, color } = r.stroke;
+                this.broadcastJson(
+                    {
+                        v: 1,
+                        type: 'drawing:started',
+                        strokeId: id,
+                        by,
+                        tool,
+                        color,
+                        x: m.x,
+                        y: m.y,
+                    },
+                    [by],
+                );
+                return;
+            }
+            case 'drawing:update': {
+                const r = this.ink.append(by, m.strokeId, m.points);
+                if (!r.ok) return this.reject(connection, r.code, m.strokeId);
+                this.broadcastJson(
+                    { v: 1, type: 'drawing:updated', strokeId: m.strokeId, points: r.points },
+                    [by],
+                );
+                return;
+            }
+            case 'drawing:end': {
+                const r = this.ink.end(by, m.strokeId, (x, y) => this.room.cardAt(x, y));
+                if (!r.ok) return this.reject(connection, r.code, m.strokeId);
+                if (r.kind === 'stroke') {
+                    this.broadcastJson({ v: 1, type: 'drawing:committed', stroke: r.stroke });
+                } else if (r.kind === 'connection') {
+                    this.broadcastJson({
+                        v: 1,
+                        type: 'connection:created',
+                        connection: r.connection,
+                        fromStroke: r.fromStroke,
+                    });
+                } else {
+                    this.broadcastDiscarded([r.strokeId]);
+                }
+                this.schedulePersist();
+                return;
+            }
+            case 'drawing:remove':
+                if (!this.ink.removeStroke(m.strokeId)) {
+                    return this.reject(connection, 'not_found', m.strokeId);
+                }
+                this.broadcastJson({ v: 1, type: 'drawing:removed', strokeId: m.strokeId, by });
+                this.schedulePersist();
+                return;
+            case 'connection:remove':
+                if (!this.ink.removeConnection(m.connectionId)) {
+                    return this.reject(connection, 'not_found', m.connectionId);
+                }
+                this.broadcastJson({
+                    v: 1,
+                    type: 'connection:removed',
+                    connectionId: m.connectionId,
+                    by,
+                });
+                this.schedulePersist();
+                return;
+        }
+    }
+
+    private broadcastDiscarded(strokeIds: string[]): void {
+        for (const strokeId of strokeIds) {
+            this.broadcastJson({ v: 1, type: 'drawing:discarded', strokeId });
         }
     }
 
@@ -286,7 +404,8 @@ export class MuralRoom extends Server<Cloudflare.Env> {
         if (this.persistTimer) return;
         this.persistTimer = setTimeout(() => {
             this.persistTimer = null;
-            void this.ctx.storage.put(STORAGE_KEYS.room, this.room.snapshot());
+            const persisted: PersistedRoom = { ...this.room.snapshot(), ...this.ink.snapshot() };
+            void this.ctx.storage.put(STORAGE_KEYS.room, persisted);
         }, PERSIST_DEBOUNCE_MS);
     }
 }

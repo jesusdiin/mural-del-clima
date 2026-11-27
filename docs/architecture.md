@@ -51,13 +51,33 @@
 - El HUD (`BatchPanel`) muestra el progreso a todos y el botón de soltar solo al facilitador;
   esa visibilidad es cosmética: la autorización está en el servidor.
 
+## Tinta: crayolas, plumones y flechas
+
+- Herramientas (store `tools`, solo UI): mano, crayola, plumón y borrador, con 6 colores.
+  Atajos `V`/`C`/`M`/`E`; con `Espacio` pulsado la mano queda activa para hacer pan.
+- El motor dibuja en una capa de tinta (`mural/ink/`) encima de las tarjetas, con
+  `eventMode: 'none'` para no interferir con el arrastre. Plumón: trazo sólido de 8 u.
+  Crayola: 16 u, semitransparente, con textura de grano procedural.
+- **Trazo en vivo**: el cliente lo pinta al instante y envía los puntos (enteros, con al
+  menos 2 u de distancia) en lotes de ≤ 60 cada ~50 ms. El servidor los reenvía a los demás.
+- **Commit**: en `drawing:end`, `DrawingState` mira la tarjeta superior bajo el primer y el
+  último punto (`RoomState.cardAt`, que respeta la rotación). Si son tarjetas distintas el
+  trazo se convierte en **conexión dirigida A→B** (no se duplica la misma dirección; la inversa
+  sí se permite); si no, se guarda como trazo.
+- **Flechas**: `ConnectionView` las dibuja de borde a borde de tarjeta con una curva leve y
+  punta abierta, y se recalculan cuando sus tarjetas se mueven, así que siguen a las tarjetas.
+- **Borrador**: hit-test local (distancia a la polilínea o a la curva, con radio constante en
+  pantalla), borrado optimista y `drawing:remove` / `connection:remove`.
+- **Límites**: 1000 puntos por trazo y 60 000 por sala (trazos guardados + en curso), 500
+  conexiones. Mantienen pequeños el snapshot y `room:state`.
+
 ## Tipos de estado
 
-| Tipo         | Ejemplos                                                                        | Dónde vive                                          | Durabilidad |
-| ------------ | ------------------------------------------------------------------------------- | --------------------------------------------------- | ----------- |
-| Efímero      | cursores, posiciones intermedias de un arrastre                                 | solo se difunde                                     | ninguna     |
-| Autoritativo | lotes repartidos, posición/rotación/z de tarjetas, locks, participantes y roles | memoria del DO                                      | vida del DO |
-| Persistente  | `{ releasedBatches, cards }` (sin locks) y hash de la clave de facilitador      | storage SQLite del DO, tarjetas con debounce de 1 s | permanente  |
+| Tipo         | Ejemplos                                                                                         | Dónde vive                                 | Durabilidad |
+| ------------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------ | ----------- |
+| Efímero      | cursores, posiciones intermedias de un arrastre, trazos en curso                                 | solo se difunde                            | ninguna     |
+| Autoritativo | lotes repartidos, posición/rotación/z de tarjetas, locks, participantes y roles                  | memoria del DO                             | vida del DO |
+| Persistente  | `{ releasedBatches, cards, strokes, connections }` (sin locks) y hash de la clave de facilitador | storage SQLite del DO, con debounce de 1 s | permanente  |
 
 Postgres (Drizzle) será la capa persistente de sesiones, participantes y snapshots en fases
 siguientes; el esquema inicial está en `mural-back/src/db/schema.ts`.
@@ -102,5 +122,6 @@ siguientes; el esquema inicial está en `mural-back/src/db/schema.ts`.
 - **Un Durable Object por sala** vía PartyServer: estado en memoria de un solo hilo, sin
   condiciones de carrera entre clientes y sin backend Express.
 - **Sin Yjs**: el modelo es de autoridad del servidor con locks por tarjeta, suficiente para
-  mover tarjetas. Se reevaluará para texto colaborativo o dibujo si hace falta.
+  mover tarjetas. El dibujo tampoco lo necesita: cada trazo tiene un único autor y solo se
+  añade o se borra entero. Se reevaluará para texto colaborativo.
 - **Textura kraft procedural**: sin assets de terceros.

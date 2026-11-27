@@ -1,16 +1,34 @@
 import { PartySocket } from 'partysocket';
 import {
     clientMsg,
+    LIMITS,
     parseJson,
     serverMessageSchema,
     type ClientMessage,
     type RoomCode,
+    type ServerMessage,
     type ServerMessageOf,
+    type Tool,
 } from '@mural/shared';
 import { Emitter } from '@/utils/emitter';
 import { throttle } from '@/utils/throttle';
 import { randomId } from '@/utils/id';
 import { PARTY_NAME, realtimeHost } from './config';
+
+/** Server messages about strokes and connections, handled together by the scene. */
+export type InkMessage = Extract<
+    ServerMessage,
+    {
+        type:
+            | 'drawing:started'
+            | 'drawing:updated'
+            | 'drawing:committed'
+            | 'drawing:discarded'
+            | 'drawing:removed'
+            | 'connection:created'
+            | 'connection:removed';
+    }
+>;
 
 export type ConnectionStatus =
     'connecting' | 'open' | 'reconnecting' | 'not_found' | 'full' | 'closed';
@@ -21,6 +39,7 @@ export interface RoomClientEvents {
     presence: ServerMessageOf<'room:presence'>;
     card: ServerMessageOf<'card:updated'>;
     batch: ServerMessageOf<'batch:released'>;
+    ink: InkMessage;
     cursor: ServerMessageOf<'player:cursor'>;
     error: ServerMessageOf<'error'>;
 }
@@ -62,6 +81,10 @@ export class RoomClient extends Emitter<RoomClientEvents> {
         this.send(clientMsg({ type: 'player:cursor', x, y }));
     }, SEND_INTERVAL_MS);
 
+    /** Points of the stroke being drawn, waiting for the next flush. */
+    private pendingStroke: { id: string; points: number[] } | null = null;
+    private readonly flushStrokeThrottled = throttle(() => this.flushStroke(), SEND_INTERVAL_MS);
+
     constructor(options: RoomClientOptions) {
         super();
         this.identity = { name: options.name, color: options.color };
@@ -91,6 +114,50 @@ export class RoomClient extends Emitter<RoomClientEvents> {
         this.send(clientMsg({ type: 'card:release', cardId, x, y, rotation }));
     }
 
+    startStroke(strokeId: string, tool: Tool, color: string, x: number, y: number): void {
+        this.flushStroke();
+        this.pendingStroke = { id: strokeId, points: [] };
+        this.send(clientMsg({ type: 'drawing:start', strokeId, tool, color, x, y }));
+    }
+
+    /** Buffers points and sends them at most ~20 times per second, in chunks. */
+    addStrokePoints(strokeId: string, points: number[]): void {
+        if (this.pendingStroke?.id !== strokeId) return;
+        this.pendingStroke.points.push(...points);
+        this.flushStrokeThrottled();
+    }
+
+    endStroke(strokeId: string): void {
+        this.flushStrokeThrottled.cancel();
+        this.flushStroke();
+        this.pendingStroke = null;
+        this.send(clientMsg({ type: 'drawing:end', strokeId }));
+    }
+
+    removeStroke(strokeId: string): void {
+        this.send(clientMsg({ type: 'drawing:remove', strokeId }));
+    }
+
+    removeConnection(connectionId: string): void {
+        this.send(clientMsg({ type: 'connection:remove', connectionId }));
+    }
+
+    private flushStroke(): void {
+        const pending = this.pendingStroke;
+        if (!pending || pending.points.length === 0) return;
+        const chunk = LIMITS.maxPointsPerMessage * 2;
+        for (let i = 0; i < pending.points.length; i += chunk) {
+            this.send(
+                clientMsg({
+                    type: 'drawing:update',
+                    strokeId: pending.id,
+                    points: pending.points.slice(i, i + chunk),
+                }),
+            );
+        }
+        pending.points = [];
+    }
+
     releaseBatch(batch: number): void {
         this.send(clientMsg({ type: 'batch:release', batch }));
     }
@@ -113,6 +180,7 @@ export class RoomClient extends Emitter<RoomClientEvents> {
     close(): void {
         this.sendCardMove.cancel();
         this.sendCursor.cancel();
+        this.flushStrokeThrottled.cancel();
         this.socket.removeEventListener('open', this.onOpen);
         this.socket.removeEventListener('message', this.onMessage);
         this.socket.removeEventListener('close', this.onClose);
@@ -170,6 +238,8 @@ export class RoomClient extends Emitter<RoomClientEvents> {
                 return this.emit('cursor', m);
             case 'error':
                 return this.emit('error', m);
+            default:
+                return this.emit('ink', m);
         }
     };
 }

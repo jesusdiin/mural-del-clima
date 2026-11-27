@@ -10,7 +10,15 @@ export const LIMITS = {
     maxIdLength: 64,
     /** Max participants per room in this phase. */
     maxParticipants: 40,
+    /** Ink: points per stroke, per message, and the room-wide budget (keeps snapshots small). */
+    maxStrokePoints: 1000,
+    maxPointsPerMessage: 60,
+    maxRoomPoints: 60_000,
+    maxConnections: 500,
 } as const;
+
+/** Card size in mural units. Cards are positioned by their centre. */
+export const CARD_SIZE = { width: 200, height: 260 } as const;
 
 export const idSchema = z
     .string()
@@ -52,4 +60,19 @@ export function clampToMural(x: number, y: number): { x: number; y: number } {
         x: Math.min(Math.max(x, 0), MURAL_BOUNDS.width),
         y: Math.min(Math.max(y, 0), MURAL_BOUNDS.height),
     };
+}
+
+/** True if (x, y) falls inside the card, taking its rotation around the centre into account. */
+export function cardContainsPoint(
+    card: Pick<CardState, 'x' | 'y' | 'rotation'>,
+    x: number,
+    y: number,
+): boolean {
+    const dx = x - card.x;
+    const dy = y - card.y;
+    const cos = Math.cos(-card.rotation);
+    const sin = Math.sin(-card.rotation);
+    const localX = dx * cos - dy * sin;
+    const localY = dx * sin + dy * cos;
+    return Math.abs(localX) <= CARD_SIZE.width / 2 && Math.abs(localY) <= CARD_SIZE.height / 2;
 }

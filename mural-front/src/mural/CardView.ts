@@ -2,7 +2,9 @@ import { Container, Graphics, Text } from 'pixi.js';
 import { shortestAngleDelta, smoothingFactor } from './smoothing';
 import type { CardVisual } from './types';
 
-export const CARD_SIZE = { width: 200, height: 260 } as const;
+import { CARD_SIZE } from '@mural/shared';
+
+export { CARD_SIZE };
 const RADIUS = 10;
 
 /**

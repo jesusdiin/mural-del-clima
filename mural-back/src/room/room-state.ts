@@ -1,5 +1,6 @@
 import {
     batchCount,
+    cardContainsPoint,
     cardsOfBatch,
     clampToMural,
     MURAL_BOUNDS,
@@ -103,6 +104,15 @@ export class RoomState {
         this.released++;
         this.seq++;
         return { ok: true, batch, cards };
+    }
+
+    /** Top-most released card under a point (highest z wins), or null. */
+    cardAt(x: number, y: number): string | null {
+        let best: CardState | null = null;
+        for (const card of this.cards.values()) {
+            if (cardContainsPoint(card, x, y) && (!best || card.z > best.z)) best = card;
+        }
+        return best?.id ?? null;
     }
 
     grab(cardId: string, by: string): CommandResult {

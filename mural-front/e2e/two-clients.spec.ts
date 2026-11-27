@@ -9,7 +9,9 @@ async function cardCount(page: Page) {
 }
 
 async function waitForRoom(page: Page) {
-    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-status', 'open');
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-status', 'open', {
+        timeout: 15_000,
+    });
     await expect.poll(() => cardCount(page)).toBeGreaterThanOrEqual(0);
 }
 

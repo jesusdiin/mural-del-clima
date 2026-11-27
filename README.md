@@ -73,6 +73,17 @@ También se pueden lanzar por separado: `npm run dev -w mural-back` y `npm run d
 6. Para probar la reconexión, detén `wrangler dev` y vuelve a arrancarlo: el indicador pasa a
    _Reconectando…_ y después a _En línea_; se conservan posiciones, lotes y el rol.
 
+### Dibujar y unir tarjetas
+
+La barra de la izquierda tiene **Mover** (`V`), **Crayola** (`C`), **Plumón** (`M`) y
+**Borrador** (`E`), y 6 colores. Con una crayola o un plumón:
+
+- Rayar sobre el papel deja un trazo que los demás ven crecer en tiempo real.
+- Un trazo que **empieza en una tarjeta y termina en otra** se convierte en una **flecha**
+  de la primera a la segunda. La flecha sigue a las tarjetas cuando alguien las mueve.
+- Mantén **Espacio** para mover el papel sin cambiar de herramienta; la rueda sigue haciendo zoom.
+- El **Borrador** quita trazos o flechas enteros al pasar por encima. Cualquiera puede borrar.
+
 ## Comandos
 
 | Comando                             | Qué hace                                                                                                                                        |
@@ -116,6 +127,11 @@ También se pueden lanzar por separado: `npm run dev -w mural-back` y `npm run d
   navegador de quien creó la sala: si se pierde (otro dispositivo, borrar datos), se pierde el
   rol. Cualquiera puede mover cualquier tarjeta ya repartida.
 - Los lotes solo avanzan; no se pueden retirar ni reordenar.
+- Tinta: máximo 1000 puntos por trazo y 60 000 por sala; al llegar al tope no se puede
+  dibujar más hasta borrar algo. No hay deshacer ni grosor configurable. Las flechas se
+  recalculan de borde a borde y no esquivan otras tarjetas.
+- En Chromium headless (e2e) WebGL va por software: cada movimiento del puntero tarda
+  ~130 ms, por eso los tests e2e tardan más de un minuto.
 - Cualquiera con un código válido de una sala creada puede entrar. `POST /api/rooms` no tiene
   rate limit todavía.
 - Supabase y Drizzle están configurados pero no participan en el flujo realtime; R2 solo está
@@ -130,5 +146,6 @@ También se pueden lanzar por separado: `npm run dev -w mural-back` y `npm run d
    `onBeforeConnect`; el rol de facilitador pasa a vincularse al usuario en vez de a una clave.
 2. Ciclo de sesión del facilitador (`session:start|pause|resume|finish`) y gestión de participantes.
 3. Persistir sesiones y snapshots en Postgres (Drizzle vía Hyperdrive) además del storage del DO.
-4. Plantillas reales y lotes (`batch:*`), conexiones causales, dibujo.
+4. Plantillas reales; deshacer, grosores y texto a mano alzada; validar el sentido de las
+   flechas causales con el facilitador.
 5. Avatares y espacio compartido; activar hibernación con estado en attachments.

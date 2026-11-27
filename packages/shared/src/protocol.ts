@@ -4,9 +4,11 @@ import {
     colorSchema,
     coordSchema,
     idSchema,
+    LIMITS,
     participantNameSchema,
     participantSchema,
 } from './domain';
+import { connectionSchema, pointListSchema, strokeSchema, toolSchema } from './ink';
 
 /**
  * Realtime protocol v1.
@@ -43,6 +45,24 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
         rotation: coordSchema,
     }),
     z.object({ v, type: z.literal('player:cursor'), x: coordSchema, y: coordSchema }),
+    z.object({
+        v,
+        type: z.literal('drawing:start'),
+        strokeId: idSchema,
+        tool: toolSchema,
+        color: colorSchema,
+        x: z.number().int(),
+        y: z.number().int(),
+    }),
+    z.object({
+        v,
+        type: z.literal('drawing:update'),
+        strokeId: idSchema,
+        points: pointListSchema(LIMITS.maxPointsPerMessage).min(2),
+    }),
+    z.object({ v, type: z.literal('drawing:end'), strokeId: idSchema }),
+    z.object({ v, type: z.literal('drawing:remove'), strokeId: idSchema }),
+    z.object({ v, type: z.literal('connection:remove'), connectionId: idSchema }),
 ]);
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 export type ClientMessageType = ClientMessage['type'];
@@ -59,6 +79,7 @@ export const errorCodeSchema = z.enum([
     'room_full',
     'forbidden',
     'out_of_order',
+    'limit_reached',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
@@ -73,6 +94,42 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
         participants: z.array(participantSchema),
         releasedBatches: z.number().int().nonnegative(),
         batchCount: z.number().int().nonnegative(),
+        strokes: z.array(strokeSchema),
+        connections: z.array(connectionSchema),
+    }),
+    // Ink, live (sent to the others only): the stroke being drawn.
+    z.object({
+        v,
+        type: z.literal('drawing:started'),
+        strokeId: idSchema,
+        by: idSchema,
+        tool: toolSchema,
+        color: colorSchema,
+        x: z.number().int(),
+        y: z.number().int(),
+    }),
+    z.object({
+        v,
+        type: z.literal('drawing:updated'),
+        strokeId: idSchema,
+        points: pointListSchema(LIMITS.maxPointsPerMessage),
+    }),
+    // Ink, authoritative (sent to everyone).
+    z.object({ v, type: z.literal('drawing:committed'), stroke: strokeSchema }),
+    z.object({ v, type: z.literal('drawing:discarded'), strokeId: idSchema }),
+    z.object({ v, type: z.literal('drawing:removed'), strokeId: idSchema, by: idSchema }),
+    z.object({
+        v,
+        type: z.literal('connection:created'),
+        connection: connectionSchema,
+        /** The stroke that became this arrow, so clients can swap one for the other. */
+        fromStroke: idSchema,
+    }),
+    z.object({
+        v,
+        type: z.literal('connection:removed'),
+        connectionId: idSchema,
+        by: idSchema,
     }),
     z.object({
         v,
