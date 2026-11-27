@@ -7,11 +7,11 @@ export const buttonVariants = cva(
     {
         variants: {
             variant: {
-                default:
-                    'bg-primary text-primary-foreground shadow-[0_2px_0_0_oklch(0.18_0.02_55)] hover:bg-primary/90',
-                accent: 'bg-accent text-accent-foreground shadow-[0_2px_0_0_oklch(0.55_0.14_45)] hover:bg-accent/90',
-                outline: 'border bg-card shadow-xs hover:bg-secondary',
-                ghost: 'hover:bg-secondary',
+                default: 'bg-hx-green text-black hover:shadow-(--glow) hover:brightness-110',
+                accent: 'bg-hx-lime text-black hover:shadow-[0_0_18px_-2px_var(--hx-lime)] hover:brightness-105',
+                outline:
+                    'border border-border bg-black/40 text-foreground hover:border-hx-green hover:text-hx-lime',
+                ghost: 'text-foreground hover:bg-white/10 hover:text-hx-lime',
             },
             size: {
                 default: 'h-10 px-4 py-2',

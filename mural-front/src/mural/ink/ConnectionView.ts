@@ -33,7 +33,7 @@ export class ConnectionView extends Graphics {
             this.visible = false;
             return;
         }
-        const key = `${a.x.toFixed(1)},${a.y.toFixed(1)},${a.rotation.toFixed(3)}|${b.x.toFixed(1)},${b.y.toFixed(1)},${b.rotation.toFixed(3)}`;
+        const key = `${a.x.toFixed(1)},${a.y.toFixed(1)},${a.rotation.toFixed(3)},${(a.size ?? 1).toFixed(2)}|${b.x.toFixed(1)},${b.y.toFixed(1)},${b.rotation.toFixed(3)},${(b.size ?? 1).toFixed(2)}`;
         if (key === this.lastKey) return;
         this.lastKey = key;
 

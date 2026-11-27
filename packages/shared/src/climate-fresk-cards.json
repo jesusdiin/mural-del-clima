@@ -1,0 +1,310 @@
+[
+    {
+        "id": "portada",
+        "number": null,
+        "title": "portada",
+        "batch": null,
+        "back": "¿Cómo se juega? Se necesita un juego de cartas por equipo (4 a 7 personas/equipo), 2 m² de papel, lápices, goma de borrar, rotuladores de colores y cinta adhesiva. Para una versión simplificada del juego, retira las cartas 10, 14, 15 y 41. El objetivo del juego es que cada equipo ordene las cartas, vinculando causas y efectos. Después, estas relaciones se dibujan con flechas. Posicionar todas las cartas de un lote antes de pasar al siguiente. Estructura: Una hora para posicionar todas las cartas, de 20 a 30 minutos para decorar el mural y presentar la síntesis, 10 minutos para expresar emociones y, por último, de 45 minutos a 1 hora para debatir sobre las palancas de acción. Reflexión Creatividad y síntesis Emociones Discusión"
+    },
+    {
+        "id": "c01",
+        "number": 1,
+        "title": "Actividades Humanas",
+        "batch": 0,
+        "back": "Es aquí donde todo comienza…"
+    },
+    {
+        "id": "c05",
+        "number": 5,
+        "title": "Uso de combustibles fósiles",
+        "batch": 0,
+        "back": "Los combustibles fósiles son el carbón, el petróleo y el gas natural. Se utilizan principalmente en los edificios, el transporte y la industria. Emiten CO2 durante su combustión."
+    },
+    {
+        "id": "c07",
+        "number": 7,
+        "title": "Emisiones de CO2",
+        "batch": 0,
+        "back": "El CO2 (dióxido de carbono) es el principal gas de efecto invernadero antropogénico (emitido por las actividades humanas). Las emisiones de CO2 provienen de la quema de combustibles fósiles y de la deforestación."
+    },
+    {
+        "id": "c13",
+        "number": 13,
+        "title": "Efecto invernadero adicional",
+        "batch": 0,
+        "back": "El efecto invernadero es un fenómeno natural. El principal Gas de Efecto Invernadero (GEI) natural es el vapor de agua. Sin el efecto invernadero, la temperatura del planeta sería 33°C más fría. Sin embargo, el CO2 y los otros GEI derivados de las actividades humanas incrementan este efecto invernadero natural, lo que calienta el clima."
+    },
+    {
+        "id": "c21",
+        "number": 21,
+        "title": "Aumento de la temperatura",
+        "batch": 0,
+        "back": "Aquí nos referimos a la temperatura del aire a nivel del suelo, como promedio de la superficie terrestre. Ya ha aumentado 1,2°C desde 1900. Según los escenarios de emisiones, este aumento será de entre 1,5°C y 5°C de aquí a 2100. Al final del último periodo glacial (hace unos 20.000 años), la temperatura era tan solo 5°C más baja que hoy... ¡y la desglaciación duró 10.000 años!"
+    },
+    {
+        "id": "c18",
+        "number": 18,
+        "title": "Deshielo de la banquisa (hielo marino)",
+        "batch": 0,
+        "back": "El deshielo de la banquisa (hielo marino) no es la causa de la subida del nivel del mar. Un cubito de hielo que se derrite en un vaso no hace que el agua se desborde."
+    },
+    {
+        "id": "c22",
+        "number": 22,
+        "title": "Aumento del nivel del mar",
+        "batch": 0,
+        "back": "Desde 1900, el nivel del océano ha subido 20 cm. Esto se debe a la dilatación del agua y al deshielo de los glaciares y de los casquetes polares."
+    },
+    {
+        "id": "c02",
+        "number": 2,
+        "title": "Industria",
+        "batch": 1,
+        "back": "La industria utiliza combustibles fósiles y electricidad. Representa un 40% de las emisiones de Gases de Efecto Invernadero (GEI)."
+    },
+    {
+        "id": "c03",
+        "number": 3,
+        "title": "Uso de los edificios",
+        "batch": 1,
+        "back": "El uso de los edificios (vivienda y servicios) implica la utilización de combustibles fósiles y de electricidad. Representa el 20% de los Gases de Efecto Invernadero (GEI)."
+    },
+    {
+        "id": "c04",
+        "number": 4,
+        "title": "Transporte",
+        "batch": 1,
+        "back": "El sector del transporte depende mucho del petróleo. Representa el 15% de las emisiones de Gases de Efecto Invernadero (GEI)."
+    },
+    {
+        "id": "c06",
+        "number": 6,
+        "title": "Deforestación",
+        "batch": 1,
+        "back": "La deforestación consiste en cortar o quemar árboles superando la capacidad de renovación del bosque. El 80% de la deforestación está relacionada con la agricultura. Además de emitir CO2, destruye el hábitat de las especies locales."
+    },
+    {
+        "id": "c08",
+        "number": 8,
+        "title": "Agricultura y ganadería",
+        "batch": 1,
+        "back": "La agricultura y la ganadería emiten CO2 (deforestación), metano (rumiantes, arrozales) y óxido nitroso (fertilizantes). En total, a nivel mundial, la agricultura y la ganadería son responsables del 25% de los Gases de Efecto Invernadero (GEI)."
+    },
+    {
+        "id": "c09",
+        "number": 9,
+        "title": "Emisiones de otros GEI",
+        "batch": 1,
+        "back": "El CO2 no es el único Gas de Efecto Invernadero (GEI). También existe el metano (CH4) y el óxido nitroso (N2O), que provienen en gran parte de la agricultura y la ganadería, entre otros."
+    },
+    {
+        "id": "c11",
+        "number": 11,
+        "title": "Concentración de CO2 (ppm)",
+        "batch": 1,
+        "back": "Una vez que la mitad de nuestras emisiones de CO2 han sido capturadas por los sumideros naturales, la otra mitad permanece en la atmósfera. La concentración de CO2 en la atmósfera ha pasado de 280 a 420 ppm (partes por millón) en 150 años."
+    },
+    {
+        "id": "c12",
+        "number": 12,
+        "title": "Sumideros de carbono",
+        "batch": 1,
+        "back": "La mitad del CO2 que emitimos cada año es absorbido por los sumideros naturales de carbono: - 1/4 por la vegetación (vía fotosíntesis), - 1/4 por el océano. La mitad restante permanece en la atmósfera."
+    },
+    {
+        "id": "c24",
+        "number": 24,
+        "title": "Acidificación del océano",
+        "batch": 1,
+        "back": "Cuando el CO2 se disuelve en el océano, se transforma en iones que acidifican el agua (el pH baja)."
+    },
+    {
+        "id": "c10",
+        "number": 10,
+        "title": "Emisiones de aerosoles",
+        "batch": 2,
+        "back": "No hablamos de los espráis en envase. Los aerosoles son una contaminación local producto de la quema incompleta de los combustibles fósiles. Son perjudiciales para la salud y, además, contribuyen de forma negativa al forzamiento radiativo (enfrían el clima)."
+    },
+    {
+        "id": "c14",
+        "number": 14,
+        "title": "Balance energético",
+        "batch": 2,
+        "back": "Este gráfico explica adónde va la energía acumulada en la Tierra debido al forzamiento radiativo: calienta el océano, derrite el hielo, se disipa en el suelo y calienta la atmósfera."
+    },
+    {
+        "id": "c15",
+        "number": 15,
+        "title": "Forzamiento radiativo",
+        "batch": 2,
+        "back": "El forzamiento radiativo representa la diferencia entre la energía que llega cada segundo a la tierra y la que sale. Equivale a 3,8 W/m² (vatios por m²) para el efecto invernadero y -1 W/m² para los aerosoles, lo que hace un total de 2,8 W/m²."
+    },
+    {
+        "id": "c16",
+        "number": 16,
+        "title": "Deshielo de los glaciares",
+        "batch": 2,
+        "back": "Casi todos los glaciares han perdido parte de su masa e incluso cientos de ellos han desaparecido. Los glaciares tienen un papel regulador en el aprovisionamiento de agua dulce."
+    },
+    {
+        "id": "c17",
+        "number": 17,
+        "title": "Aumento de la temperatura del agua",
+        "batch": 2,
+        "back": "El océano absorbe el 91% de la energía acumulada en el planeta haciendo que la temperatura del agua también aumente. Cuando el agua se calienta, se dilata."
+    },
+    {
+        "id": "c19",
+        "number": 19,
+        "title": "Deshielo de los casquetes polares",
+        "batch": 2,
+        "back": "Los casquetes polares incluyen Groenlandia y la Antártida. Si se derritieran totalmente, ello representaría una subida del nivel del mar de 7 m para Groenlandia y 54 m para la Antártida. Durante el último periodo glacial, los casquetes polares llegaron a una extensión tan importante que el nivel del mar era 120 m más bajo que el actual."
+    },
+    {
+        "id": "c20",
+        "number": 20,
+        "title": "Perturbación del ciclo del agua",
+        "batch": 2,
+        "back": "La evaporación que ocurre en la superficie oceánica aumenta si el agua y el aire se calientan. Esto provoca que se formen más nubes y, por tanto, más lluvias. Pero si la evaporación ocurre en el suelo, éste se seca."
+    },
+    {
+        "id": "c23",
+        "number": 23,
+        "title": "Problemas de calcificación",
+        "batch": 3,
+        "back": "Si baja el pH, la formación de carbonato cálcico se vuelve más difícil, sobre todo para las conchas y esqueletos de los organismos marinos."
+    },
+    {
+        "id": "c25",
+        "number": 25,
+        "title": "Biodiversidad terrestre",
+        "batch": 3,
+        "back": "Las causas de la pérdida de la biodiversidad son: la destrucción de los hábitats, la sobreexplotación de las especies silvestres, el cambio climático, la contaminación y la introducción de especies invasoras. El cambio en las condiciones de vida de las especies (temperatura, ciclo del agua, etc.) las obliga a migrar y adaptar su forma de vida."
+    },
+    {
+        "id": "c26",
+        "number": 26,
+        "title": "Riadas",
+        "batch": 3,
+        "back": "La perturbación del ciclo del agua puede traer consigo más agua o menos agua. Más agua puede causar riadas (inundaciones tierra adentro). Este fenómeno se ve acentuado con la urbanización o en suelos endurecidos por sequías, ya que el agua se escurre."
+    },
+    {
+        "id": "c27",
+        "number": 27,
+        "title": "Biodiversidad marina",
+        "batch": 3,
+        "back": "Al estar los pterópodos y los cocolitofóridos en la base de la cadena alimentaria, su desaparición amenaza toda la biodiversidad marina. El calentamiento del agua y la sobreexplotación de las reservas pesqueras también debilitan la biodiversidad marina."
+    },
+    {
+        "id": "c34",
+        "number": 34,
+        "title": "Ciclones",
+        "batch": 3,
+        "back": "Los ciclones se alimentan de la energía de las aguas calientes de la superficie del océano. Su potencia ha aumentado a causa del cambio climático."
+    },
+    {
+        "id": "c29",
+        "number": 29,
+        "title": "Pterópodos y cocolitofóridos",
+        "batch": 3,
+        "back": "Los pterópodos son zooplancton y los cocolitofóridos, fitoplancton. Estos microorganismos tienen una concha calcárea."
+    },
+    {
+        "id": "c30",
+        "number": 30,
+        "title": "Sequías",
+        "batch": 3,
+        "back": "La perturbación del ciclo del agua puede traer consigo más agua o menos agua. Menos agua se traduce en sequías. Se estima que las sequías serán mucho más frecuentes en el futuro."
+    },
+    {
+        "id": "c33",
+        "number": 33,
+        "title": "Inundaciones costeras",
+        "batch": 3,
+        "back": "Los ciclones y las perturbaciones atmosféricas traen viento, olas y bajas presiones. Un hectopascal menos de presión es 1 cm más en el nivel del agua. Estas condiciones atmosféricas pueden ocasionar inundaciones costeras, que se intensifican por el aumento del nivel del mar."
+    },
+    {
+        "id": "c28",
+        "number": 28,
+        "title": "Vectores de enfermedades",
+        "batch": 4,
+        "back": "Con el calentamiento global, los animales migran. Algunos de ellos son vectores de enfermedades y llegan a zonas donde la población no es inmune a dichas enfermedades."
+    },
+    {
+        "id": "c31",
+        "number": 31,
+        "title": "Recursos de agua dulce",
+        "batch": 4,
+        "back": "Los recursos de agua dulce se ven afectados por los cambios en las precipitaciones y la desaparición de los glaciares, los cuales tienen un papel regulador del caudal de los ríos."
+    },
+    {
+        "id": "c32",
+        "number": 32,
+        "title": "Disminución de la producción agrícola",
+        "batch": 4,
+        "back": "La producción agrícola puede verse afectada por la temperatura, las sequías, los fenómenos extremos, las riadas y las inundaciones costeras (por ejemplo, el delta del Nilo)."
+    },
+    {
+        "id": "c35",
+        "number": 35,
+        "title": "Incendios",
+        "batch": 4,
+        "back": "Las sequías y las olas de calor favorecen los incendios. Al igual que la deforestación, los incendios emiten CO2. Esto constituye un bucle de retroacción."
+    },
+    {
+        "id": "c36",
+        "number": 36,
+        "title": "Olas de Calor",
+        "batch": 4,
+        "back": "Las olas de calor serán cada vez más frecuentes e intensas. La combinación de altas temperaturas y humedad puede llevar a condiciones mortales para los seres humanos. Se espera un aumento del número de días durante los cuales podrán darse estas condiciones."
+    },
+    {
+        "id": "c37",
+        "number": 37,
+        "title": "Hambrunas",
+        "batch": 4,
+        "back": "Las hambrunas pueden ser causadas por la disminución de la producción agrícola y por la reducción de la biodiversidad marina."
+    },
+    {
+        "id": "c38",
+        "number": 38,
+        "title": "Salud humana",
+        "batch": 4,
+        "back": "Hambrunas, desplazamiento de los vectores de enfermedades, olas de calor y conflictos armados pueden afectar a la salud humana."
+    },
+    {
+        "id": "c39",
+        "number": 39,
+        "title": "Desplazamiento de poblaciones",
+        "batch": 4,
+        "back": "Inevitablemente, las consecuencias del cambio climático volverán algunos ecosistemas inhabitables para el ser humano y las poblaciones se verán obligadas a desplazarse."
+    },
+    {
+        "id": "c40",
+        "number": 40,
+        "title": "Conflictos armados",
+        "batch": 4,
+        "back": "Tendríamos que evitar que todo termine así…"
+    },
+    {
+        "id": "c41",
+        "number": 41,
+        "title": "Permafrost",
+        "batch": 4,
+        "back": "El permafrost se refiere al suelo permanentemente congelado. Hay evidencias de que empieza a descongelarse, liberando CO2 y metano al aire, tras la descomposición de la materia orgánica hasta ahora congelada. Esto constituye un bucle de retroalimentación."
+    },
+    {
+        "id": "c42",
+        "number": 42,
+        "title": "Crecimiento de las desigualdades",
+        "batch": 4,
+        "back": "El cambio climático refuerza las desigualdades sociales y económicas entre los individuos, entre los países y entre las generaciones. Para evitar empeorar estas desigualdades, las políticas climáticas deben ser justas y equitativas."
+    },
+    {
+        "id": "correccion",
+        "number": null,
+        "title": "correccion",
+        "batch": null,
+        "back": "El Mural del Clima fue creado por Cédric Ringenbach. La asociación \"La Fresque du Climat\" asegura su difusión. Para facilitar un Mural del Clima es necesario haber participado en un taller del Mural del Clima y en una formación para su facilitación. La licencia de uso es Creative Commons BY-SA-NC para una utilización no comercial. Cualquier uso comercial o en el ámbito interno de una empresa, sin intervención de proveedores de servicios, está sujeto a derechos de utilización. La licencia completa está disponible en: climatefresk.org/licence. Los derechos de utilización se pagan en: climatefresk.org/fees. El autor Cédric Ringenbach +33 7 54 57 86 65 climate.fresk@ringenbach.com La asociación La Fresque du Climat ¡Escanea para unirte a nosotros! Climate Fresk - ES-ES - Adultos - V9.0 - 09/09/2024 ¡Todas las cartas están en tus manos!"
+    }
+]

@@ -68,3 +68,92 @@ export function createKraftTexture(size = 512): Texture {
 
     return Texture.from(canvas);
 }
+
+function tile(size: number, paint: (ctx: CanvasRenderingContext2D) => void): Texture {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return Texture.WHITE;
+    paint(ctx);
+    return Texture.from(canvas);
+}
+
+function grain(ctx: CanvasRenderingContext2D, size: number, amount: number): void {
+    const img = ctx.getImageData(0, 0, size, size);
+    for (let i = 0; i < img.data.length; i += 4) {
+        const n = (Math.random() - 0.5) * amount;
+        img.data[i] = (img.data[i] ?? 0) + n;
+        img.data[i + 1] = (img.data[i + 1] ?? 0) + n;
+        img.data[i + 2] = (img.data[i + 2] ?? 0) + n;
+    }
+    ctx.putImageData(img, 0, 0);
+}
+
+const paperCache = new Map<string, Texture>();
+
+/** Repeating tile for each paper type of the canvas. */
+export function createPaperTexture(paper: string): Texture {
+    const cached = paperCache.get(paper);
+    if (cached) return cached;
+    let texture: Texture;
+    switch (paper) {
+        case 'beige':
+            texture = tile(256, (ctx) => {
+                ctx.fillStyle = '#faf5e1';
+                ctx.fillRect(0, 0, 256, 256);
+                grain(ctx, 256, 8);
+            });
+            break;
+        case 'white':
+            texture = tile(256, (ctx) => {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, 256, 256);
+                grain(ctx, 256, 5);
+            });
+            break;
+        case 'grid':
+            texture = tile(120, (ctx) => {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, 120, 120);
+                ctx.strokeStyle = 'rgba(46,125,252,0.28)';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(0, 0, 120, 120);
+                ctx.strokeStyle = 'rgba(46,125,252,0.12)';
+                ctx.lineWidth = 1;
+                for (const v of [30, 60, 90]) {
+                    ctx.beginPath();
+                    ctx.moveTo(v, 0);
+                    ctx.lineTo(v, 120);
+                    ctx.moveTo(0, v);
+                    ctx.lineTo(120, v);
+                    ctx.stroke();
+                }
+            });
+            break;
+        case 'dots':
+            texture = tile(60, (ctx) => {
+                ctx.fillStyle = '#faf5e1';
+                ctx.fillRect(0, 0, 60, 60);
+                ctx.fillStyle = 'rgba(0,0,0,0.22)';
+                ctx.beginPath();
+                ctx.arc(30, 30, 2.6, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            break;
+        case 'black':
+            texture = tile(256, (ctx) => {
+                ctx.fillStyle = '#1b1d1b';
+                ctx.fillRect(0, 0, 256, 256);
+                grain(ctx, 256, 12);
+            });
+            break;
+        default:
+            texture = createKraftTexture();
+    }
+    paperCache.set(paper, texture);
+    return texture;
+}
+
+/** Table colour around the paper, per theme (flat, so it does not distract). */
+export const DESK_COLORS = { light: 0xefe8cc, dark: 0x0e0e0e } as const;

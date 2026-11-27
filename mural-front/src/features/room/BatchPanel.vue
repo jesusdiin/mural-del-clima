@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { Layers } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
+import { CLIMATE_FRESK_BATCH_LABELS } from '@mural/shared';
 import { Button } from '@/components/ui/button';
 import { useRoomUiStore } from '@/stores/room-ui';
 
@@ -19,8 +20,14 @@ const caption = computed(() => {
             ? `Esperando a que ${facilitator.value.name} suelte el primer lote…`
             : 'Esperando al facilitador…';
     }
-    return `Lote ${releasedBatches.value} de ${batchCount.value}`;
+    const label =
+        CLIMATE_FRESK_BATCH_LABELS[releasedBatches.value - 1] ?? `Lote ${releasedBatches.value}`;
+    return `${label} · paso ${releasedBatches.value} de ${batchCount.value}`;
 });
+
+const nextLabel = computed(
+    () => CLIMATE_FRESK_BATCH_LABELS[releasedBatches.value] ?? `lote ${releasedBatches.value + 1}`,
+);
 </script>
 
 <template>
@@ -35,11 +42,11 @@ const caption = computed(() => {
                 v-for="n in batchCount"
                 :key="n"
                 class="h-2 w-5 rounded-full transition-colors"
-                :class="n <= releasedBatches ? 'bg-accent' : 'bg-muted-foreground/25'"
+                :class="n <= releasedBatches ? 'bg-hx-green' : 'bg-secondary'"
                 :aria-label="`Lote ${n}${n <= releasedBatches ? ' (repartido)' : ''}`"
             />
         </ol>
-        <span class="text-sm font-semibold whitespace-nowrap" data-testid="batch-caption">
+        <span class="text-xs whitespace-nowrap text-foreground" data-testid="batch-caption">
             {{ caption }}
         </span>
         <Button
@@ -50,17 +57,8 @@ const caption = computed(() => {
             data-testid="release-batch"
             @click="$emit('release')"
         >
-            <Layers /> Soltar lote {{ releasedBatches + 1 }}
+            <Layers /> Soltar {{ nextLabel }}
         </Button>
         <span v-else class="w-1" />
     </div>
 </template>
-
-<style scoped>
-.hud-panel {
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border);
-    background: var(--card);
-    box-shadow: 0 2px 0 0 var(--border);
-}
-</style>

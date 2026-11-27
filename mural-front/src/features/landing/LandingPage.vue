@@ -9,6 +9,7 @@ import { createRoom, roomExists } from '@/multiplayer/rooms-api';
 import { usePreferencesStore } from '@/stores/preferences';
 import ColorPicker from './ColorPicker.vue';
 import PaperStack from './PaperStack.vue';
+import ThemeToggle from '@/components/ThemeToggle.vue';
 import RolePicker from './RolePicker.vue';
 
 const router = useRouter();
@@ -63,29 +64,40 @@ async function onJoin(): Promise<void> {
 
 <template>
     <main
-        class="mx-auto grid min-h-full max-w-6xl items-center gap-12 px-6 py-12 md:grid-cols-[1fr_1.1fr] md:px-10"
+        class="mx-auto grid min-h-full max-w-6xl items-center gap-12 px-6 py-10 md:grid-cols-[1fr_1.1fr] md:px-10"
     >
         <section class="flex flex-col gap-8">
-            <header class="flex flex-col gap-3">
-                <p class="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-                    Mural colaborativo · prototipo
-                </p>
+            <header class="flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-4">
+                    <img
+                        :src="`/brand/oaxaca-lockup-black.webp`"
+                        alt="Hackers x Nuestro Futuro · Capítulo Oaxaca"
+                        class="h-12 w-auto md:h-14 dark:hidden"
+                    />
+                    <img
+                        :src="`/brand/oaxaca-lockup-white.webp`"
+                        alt="Hackers x Nuestro Futuro · Capítulo Oaxaca"
+                        class="hidden h-12 w-auto md:h-14 dark:block"
+                    />
+                    <ThemeToggle />
+                </div>
+                <p class="term-label">Mural del Clima · Capítulo Oaxaca</p>
                 <h1
-                    class="text-4xl leading-[1.05] font-extrabold tracking-tight text-balance md:text-5xl"
+                    class="text-4xl leading-[1.05] font-extrabold tracking-tight text-balance text-foreground md:text-6xl"
                 >
-                    Construyamos el mural <span class="marker">juntos</span>.
+                    Construyamos el mural
+                    <span class="rounded-xl bg-hx-lime px-2 text-black">juntos</span>.
                 </h1>
                 <p class="max-w-md text-muted-foreground">
-                    Quien facilita crea la sala y reparte los lotes de tarjetas; el grupo las
-                    acomoda sobre el papel en tiempo real.
+                    Quien facilita crea la sala, sigue la guía y reparte los lotes de cartas; el
+                    grupo las acomoda, las voltea, las une con flechas y decora el mural con
+                    stickers en tiempo real.
                 </p>
             </header>
 
-            <div
-                class="flex flex-col gap-5 rounded-xl border bg-card p-5 shadow-[0_2px_0_0_var(--border)]"
-            >
+            <div class="hud-panel flex flex-col gap-5 p-5">
                 <label class="flex flex-col gap-2">
-                    <span class="text-sm font-semibold">Tu nombre</span>
+                    <span class="term-label">Tu nombre</span>
                     <Input
                         v-model="prefs.name"
                         maxlength="32"
@@ -94,14 +106,14 @@ async function onJoin(): Promise<void> {
                     />
                 </label>
                 <div class="flex flex-col gap-2">
-                    <span class="text-sm font-semibold">Tu color</span>
+                    <span class="term-label">Tu color</span>
                     <ColorPicker v-model="prefs.color" />
                 </div>
 
                 <div class="h-px bg-border" />
 
                 <div class="flex flex-col gap-2">
-                    <span class="text-sm font-semibold">¿Cómo entras?</span>
+                    <span class="term-label">¿Cómo entras?</span>
                     <RolePicker v-model="role" />
                 </div>
 
@@ -124,7 +136,7 @@ async function onJoin(): Promise<void> {
                         autocomplete="off"
                         spellcheck="false"
                         aria-label="Código de sala"
-                        class="font-mono tracking-[0.3em] uppercase"
+                        class="tracking-[0.3em] uppercase"
                         data-testid="join-code"
                     />
                     <Button
@@ -137,7 +149,7 @@ async function onJoin(): Promise<void> {
                     </Button>
                 </form>
 
-                <p v-if="error" class="text-sm font-medium text-destructive" role="alert">
+                <p v-if="error" class="text-sm text-hx-red" role="alert">
                     {{ error }}
                 </p>
             </div>
@@ -146,14 +158,3 @@ async function onJoin(): Promise<void> {
         <PaperStack class="hidden md:block" />
     </main>
 </template>
-
-<style scoped>
-.marker {
-    background: linear-gradient(
-        transparent 58%,
-        color-mix(in oklch, var(--accent) 55%, transparent) 58% 88%,
-        transparent 88%
-    );
-    padding: 0 0.1em;
-}
-</style>

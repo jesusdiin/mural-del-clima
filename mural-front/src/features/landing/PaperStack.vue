@@ -1,58 +1,103 @@
-<!-- Decorative: a few loose cards on kraft paper. Pure CSS, no assets. -->
+<!-- Decorative: Climate Fresk cards fanned on kraft paper with HxNF stickers. -->
 <template>
-    <div
-        class="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-kraft shadow-[inset_0_0_80px_rgba(70,45,20,0.25)]"
-        aria-hidden="true"
-    >
-        <div class="paper-grain absolute inset-0 opacity-40" />
-        <div class="card left-[12%] top-[16%] -rotate-6 bg-[#f6e7b0]" />
-        <div class="card left-[40%] top-[10%] rotate-3 bg-[#cfe8d5]" />
-        <div class="card left-[64%] top-[22%] -rotate-2 bg-[#f4c9c0]" />
-        <div class="card left-[24%] top-[52%] rotate-2 bg-[#c9dcf2]" />
-        <div class="card left-[54%] top-[56%] -rotate-3 bg-[#e6d4f0]" />
-        <svg class="absolute inset-0 size-full" viewBox="0 0 400 300" fill="none">
-            <path
-                d="M118 92 C 150 70, 170 70, 196 82"
-                stroke="#3a2d1f"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-dasharray="1 7"
-            />
-            <path
-                d="M226 96 C 250 110, 262 120, 268 132"
-                stroke="#3a2d1f"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-dasharray="1 7"
-            />
-            <path
-                d="M120 140 C 110 160, 112 170, 124 182"
-                stroke="#3a2d1f"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-dasharray="1 7"
-            />
-        </svg>
-    </div>
+    <figure class="stack m-0 flex flex-col gap-3" aria-hidden="true">
+        <div
+            class="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-foreground/60 bg-kraft shadow-[inset_0_0_80px_rgba(70,45,20,0.3),0_0_32px_-6px_rgb(11_227_64/0.45)]"
+        >
+            <div class="paper-grain absolute inset-0 opacity-40" />
+            <img :src="`/cards/adults-es/c01-front-sm.webp`" alt="" class="c c1" />
+            <img :src="`/cards/adults-es/c05-front-sm.webp`" alt="" class="c c2" />
+            <img :src="`/cards/adults-es/c13-front-sm.webp`" alt="" class="c c3" />
+            <img :src="`/cards/adults-es/c21-front-sm.webp`" alt="" class="c c4" />
+            <img :src="`/cards/adults-es/c07-front-sm.webp`" alt="" class="c c5" />
+            <img :src="`/stickers/hxnf/stickerhxnf.webp`" alt="" class="s s1" />
+            <img :src="`/stickers/futuro/futuro-2.webp`" alt="" class="s s2" />
+            <img :src="`/brand/hand-2.webp`" alt="" class="hand" />
+        </div>
+        <figcaption class="text-xs tracking-wider text-foreground">
+            42 cartas · 5 lotes · en tiempo real
+        </figcaption>
+    </figure>
 </template>
 
 <style scoped>
-.card {
+.c,
+.s,
+.hand {
     position: absolute;
-    width: 22%;
-    aspect-ratio: 200 / 260;
-    border-radius: 8px;
-    box-shadow:
-        3px 5px 0 rgba(59, 42, 23, 0.18),
-        0 1px 0 rgba(0, 0, 0, 0.06);
+    height: auto;
+    transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+    pointer-events: none;
 }
-.card::before {
-    content: '';
-    position: absolute;
-    inset: 6% 6% auto;
-    height: 20%;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.55);
+.c {
+    width: 46%;
+    border-radius: 6px;
+    box-shadow: 3px 6px 14px rgba(40, 25, 10, 0.45);
+}
+.c1 {
+    left: 6%;
+    top: 8%;
+    transform: rotate(-9deg);
+}
+.c2 {
+    left: 40%;
+    top: 5%;
+    transform: rotate(5deg);
+}
+.c3 {
+    left: 8%;
+    top: 40%;
+    transform: rotate(4deg);
+}
+.c4 {
+    left: 44%;
+    top: 36%;
+    transform: rotate(-4deg);
+}
+.c5 {
+    left: 24%;
+    top: 62%;
+    transform: rotate(-1deg);
+}
+.s {
+    width: 17%;
+    filter: drop-shadow(2px 3px 3px rgba(0, 0, 0, 0.35));
+}
+.s1 {
+    right: 4%;
+    top: 4%;
+    transform: rotate(12deg);
+}
+.s2 {
+    left: 3%;
+    bottom: 5%;
+    transform: rotate(-10deg);
+}
+.hand {
+    width: 24%;
+    right: 3%;
+    bottom: 2%;
+    transform: rotate(-8deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .stack:hover .c1 {
+        transform: translate(-6%, -4%) rotate(-13deg);
+    }
+    .stack:hover .c2 {
+        transform: translate(6%, -4%) rotate(9deg);
+    }
+    .stack:hover .c3 {
+        transform: translate(-6%, 2%) rotate(7deg);
+    }
+    .stack:hover .c4 {
+        transform: translate(6%, 2%) rotate(-7deg);
+    }
+    .stack:hover .c5 {
+        transform: translateY(5%) rotate(-2deg);
+    }
+    .stack:hover .hand {
+        transform: translate(-4%, -6%) rotate(-12deg);
+    }
 }
 .paper-grain {
     background-image:

@@ -7,6 +7,8 @@ export interface Point {
 
 export interface Pose extends Point {
     rotation: number;
+    /** Card scale on the mural (1 = printed size). */
+    size?: number;
 }
 
 /** Shortest distance from p to the segment a–b. */
@@ -50,8 +52,8 @@ export function exitPoint(card: Pose, toward: Point, margin = 0): Point {
     if (len === 0) return { x: card.x, y: card.y };
     const ux = lx / len;
     const uy = ly / len;
-    const hw = CARD_SIZE.width / 2;
-    const hh = CARD_SIZE.height / 2;
+    const hw = (CARD_SIZE.width * (card.size ?? 1)) / 2;
+    const hh = (CARD_SIZE.height * (card.size ?? 1)) / 2;
     const t =
         Math.min(ux === 0 ? Infinity : hw / Math.abs(ux), uy === 0 ? Infinity : hh / Math.abs(uy)) +
         margin;

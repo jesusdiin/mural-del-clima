@@ -3,27 +3,38 @@ import type { Tool } from '@mural/shared';
 import { crayonTexture } from './crayon-texture';
 import { distanceToPolyline, type Point } from './geometry';
 
-export const TOOL_STYLE: Record<Tool, { width: number; alpha: number }> = {
+/** Base width and opacity of each drawing tool, at size 1. */
+export const TOOL_STYLE: Record<Tool, { width: number; alpha: number; textured?: boolean }> = {
+    pen: { width: 4, alpha: 1 },
     marker: { width: 8, alpha: 0.95 },
-    crayon: { width: 16, alpha: 0.85 },
+    crayon: { width: 16, alpha: 0.85, textured: true },
+    brush: { width: 22, alpha: 0.9 },
+    highlighter: { width: 30, alpha: 0.35 },
 };
 
 function colorNumber(hex: string): number {
     return Number.parseInt(hex.replace('#', ''), 16);
 }
 
-/** One freehand stroke. Redrawn in full when points are appended (≤ 1000 points). */
+/**
+ * One freehand stroke (or a shape drawn as a polyline). Appending points only marks the
+ * view dirty; the layer redraws dirty strokes once per frame, so fast pointer input and
+ * remote bursts never redraw the same stroke several times in a frame.
+ */
 export class StrokeView extends Graphics {
     readonly strokeId: string;
     readonly tool: Tool;
     readonly color: string;
+    readonly size: number;
     private points: number[];
+    private dirty = false;
 
-    constructor(id: string, tool: Tool, color: string, points: number[]) {
+    constructor(id: string, tool: Tool, color: string, points: number[], size = 1) {
         super();
         this.strokeId = id;
         this.tool = tool;
         this.color = color;
+        this.size = size;
         this.points = [...points];
         this.redraw();
     }
@@ -32,26 +43,38 @@ export class StrokeView extends Graphics {
         return this.points;
     }
 
+    get width_(): number {
+        return TOOL_STYLE[this.tool].width * this.size;
+    }
+
     append(points: readonly number[]): void {
         if (points.length === 0) return;
         this.points.push(...points);
-        this.redraw();
+        this.dirty = true;
     }
 
     setPoints(points: readonly number[]): void {
         this.points = [...points];
+        this.dirty = true;
+    }
+
+    /** Redraws if points changed since the last frame. */
+    flush(): void {
+        if (!this.dirty) return;
+        this.dirty = false;
         this.redraw();
     }
 
     hitTest(p: Point, radius: number): boolean {
-        return distanceToPolyline(p, this.points) <= TOOL_STYLE[this.tool].width / 2 + radius;
+        return distanceToPolyline(p, this.points) <= this.width_ / 2 + radius;
     }
 
     private redraw(): void {
         this.clear();
         const [x0, y0] = this.points;
         if (x0 === undefined || y0 === undefined) return;
-        const { width, alpha } = TOOL_STYLE[this.tool];
+        const { alpha, textured } = TOOL_STYLE[this.tool];
+        const width = this.width_;
         const color = colorNumber(this.color);
         const style = {
             width,
@@ -59,7 +82,7 @@ export class StrokeView extends Graphics {
             alpha,
             cap: 'round' as const,
             join: 'round' as const,
-            ...(this.tool === 'crayon' ? { texture: crayonTexture() } : {}),
+            ...(textured ? { texture: crayonTexture() } : {}),
         };
 
         if (this.points.length === 2) {

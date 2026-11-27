@@ -9,3 +9,7 @@ test-results
 .env.local
 .dev.vars
 .DS_Store
+
+# Raw source PDFs and heavy brand assets (converted WebP lives in mural-front/public)
+Imagen Institucional  HxNF/
+mural-front/cards/

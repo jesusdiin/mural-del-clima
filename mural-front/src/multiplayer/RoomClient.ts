@@ -1,5 +1,6 @@
 import { PartySocket } from 'partysocket';
 import {
+    type Canvas,
     clientMsg,
     LIMITS,
     parseJson,
@@ -26,7 +27,9 @@ export type InkMessage = Extract<
             | 'drawing:discarded'
             | 'drawing:removed'
             | 'connection:created'
-            | 'connection:removed';
+            | 'connection:removed'
+            | 'sticker:updated'
+            | 'sticker:removed';
     }
 >;
 
@@ -42,6 +45,7 @@ export interface RoomClientEvents {
     ink: InkMessage;
     cursor: ServerMessageOf<'player:cursor'>;
     error: ServerMessageOf<'error'>;
+    canvas: ServerMessageOf<'canvas:updated'>;
 }
 
 /** Must match CLOSE in mural-back/src/room/MuralRoom.ts. */
@@ -75,6 +79,10 @@ export class RoomClient extends Emitter<RoomClientEvents> {
 
     readonly sendCardMove = throttle((cardId: string, x: number, y: number) => {
         this.send(clientMsg({ type: 'card:move', cardId, x, y }));
+    }, SEND_INTERVAL_MS);
+
+    readonly sendStickerDrag = throttle((stickerId: string, x: number, y: number) => {
+        this.send(clientMsg({ type: 'sticker:move', stickerId, x, y, final: false }));
     }, SEND_INTERVAL_MS);
 
     readonly sendCursor = throttle((x: number, y: number) => {
@@ -114,10 +122,58 @@ export class RoomClient extends Emitter<RoomClientEvents> {
         this.send(clientMsg({ type: 'card:release', cardId, x, y, rotation }));
     }
 
-    startStroke(strokeId: string, tool: Tool, color: string, x: number, y: number): void {
+    flipCard(cardId: string): void {
+        this.send(clientMsg({ type: 'card:flip', cardId }));
+    }
+
+    scaleCard(cardId: string, scale: number): void {
+        this.send(clientMsg({ type: 'card:scale', cardId, scale }));
+    }
+
+    rotateCard(cardId: string, rotation: number): void {
+        this.send(clientMsg({ type: 'card:rotate', cardId, rotation }));
+    }
+
+    addSticker(
+        stickerId: string,
+        kind: string,
+        x: number,
+        y: number,
+        scale: number,
+        rotation = 0,
+        note?: { text: string; color: string },
+    ): void {
+        this.send(
+            clientMsg({ type: 'sticker:add', stickerId, kind, x, y, scale, rotation, ...note }),
+        );
+    }
+
+    setStickerText(stickerId: string, text: string): void {
+        this.send(clientMsg({ type: 'sticker:text', stickerId, text }));
+    }
+
+    setCanvas(canvas: Canvas): void {
+        this.send(clientMsg({ type: 'canvas:set', canvas }));
+    }
+
+    transformSticker(stickerId: string, scale: number, rotation: number): void {
+        this.send(clientMsg({ type: 'sticker:transform', stickerId, scale, rotation }));
+    }
+
+    moveSticker(stickerId: string, x: number, y: number, final: boolean): void {
+        if (!final) return this.sendStickerDrag(stickerId, x, y);
+        this.sendStickerDrag.cancel(); // a late live move must not land after the drop
+        this.send(clientMsg({ type: 'sticker:move', stickerId, x, y, final: true }));
+    }
+
+    removeSticker(stickerId: string): void {
+        this.send(clientMsg({ type: 'sticker:remove', stickerId }));
+    }
+
+    startStroke(strokeId: string, tool: Tool, color: string, x: number, y: number, size = 1): void {
         this.flushStroke();
         this.pendingStroke = { id: strokeId, points: [] };
-        this.send(clientMsg({ type: 'drawing:start', strokeId, tool, color, x, y }));
+        this.send(clientMsg({ type: 'drawing:start', strokeId, tool, color, size, x, y }));
     }
 
     /** Buffers points and sends them at most ~20 times per second, in chunks. */
@@ -180,6 +236,7 @@ export class RoomClient extends Emitter<RoomClientEvents> {
     close(): void {
         this.sendCardMove.cancel();
         this.sendCursor.cancel();
+        this.sendStickerDrag.cancel();
         this.flushStrokeThrottled.cancel();
         this.socket.removeEventListener('open', this.onOpen);
         this.socket.removeEventListener('message', this.onMessage);
@@ -238,6 +295,8 @@ export class RoomClient extends Emitter<RoomClientEvents> {
                 return this.emit('cursor', m);
             case 'error':
                 return this.emit('error', m);
+            case 'canvas:updated':
+                return this.emit('canvas', m);
             default:
                 return this.emit('ink', m);
         }

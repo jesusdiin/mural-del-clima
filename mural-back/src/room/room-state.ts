@@ -1,5 +1,6 @@
 import {
     batchCount,
+    CARD_SCALE,
     cardContainsPoint,
     cardsOfBatch,
     clampToMural,
@@ -20,7 +21,7 @@ export interface RoomSnapshot {
 }
 
 /** Dealing area: one slot per batch in a column along the left edge of the mural. */
-const DEAL = { x: 230, top: 330, slotHeight: 460, fanX: 16, fanY: 10, fanRotation: 0.035 } as const;
+const DEAL = { x: 340, top: 320, slotHeight: 560, fanX: 46, fanY: 14, fanRotation: 0.03 } as const;
 
 /** Where card `index` of batch `batch` lands when the batch is released. */
 export function dealPosition(
@@ -54,8 +55,16 @@ export class RoomState {
     ) {
         this.batchCount = batchCount(template);
         this.released = Math.min(snapshot.releasedBatches, this.batchCount);
+        const known = new Set(template.cards.map((c) => c.id));
         for (const card of snapshot.cards) {
-            this.cards.set(card.id, { ...card, lockedBy: null });
+            // Snapshots from an older template (or before flip/scale existed) are normalised.
+            if (!known.has(card.id)) continue;
+            this.cards.set(card.id, {
+                ...card,
+                lockedBy: null,
+                flipped: card.flipped ?? false,
+                scale: clampScale(card.scale ?? 1),
+            });
             this.topZ = Math.max(this.topZ, card.z);
         }
     }
@@ -91,12 +100,18 @@ export class RoomState {
         if (batch !== this.released) return { ok: false, code: 'out_of_order' };
 
         const templateCards = cardsOfBatch(this.template, batch);
+        const base = this.topZ;
+        this.topZ += templateCards.length;
         const cards = templateCards.map((tc, i) => {
             const card: CardState = {
                 id: tc.id,
                 ...dealPosition(batch, i, templateCards.length),
-                z: ++this.topZ,
+                // The first card of the batch lies on top of the pile.
+                z: base + templateCards.length - i,
                 lockedBy: null,
+                // The guide deals picture side up ("sin darles la vuelta").
+                flipped: false,
+                scale: 1,
             };
             this.cards.set(card.id, card);
             return { ...card };
@@ -140,6 +155,35 @@ export class RoomState {
         return this.changed(card);
     }
 
+    /** Turns a card over. Anyone may, unless someone else is holding it. */
+    flip(cardId: string, by: string): CommandResult {
+        const card = this.cards.get(cardId);
+        if (!card) return { ok: false, code: 'not_found' };
+        if (card.lockedBy && card.lockedBy !== by) return { ok: false, code: 'locked' };
+        card.flipped = !card.flipped;
+        card.z = ++this.topZ;
+        return this.changed(card);
+    }
+
+    /** Enlarges or shrinks a card on the mural, within CARD_SCALE. */
+    resize(cardId: string, by: string, scale: number): CommandResult {
+        const card = this.cards.get(cardId);
+        if (!card) return { ok: false, code: 'not_found' };
+        if (card.lockedBy && card.lockedBy !== by) return { ok: false, code: 'locked' };
+        card.scale = clampScale(scale);
+        card.z = ++this.topZ;
+        return this.changed(card);
+    }
+
+    /** Rotates a card on the table. Anyone may, unless someone else is holding it. */
+    rotate(cardId: string, by: string, rotation: number): CommandResult {
+        const card = this.cards.get(cardId);
+        if (!card) return { ok: false, code: 'not_found' };
+        if (card.lockedBy && card.lockedBy !== by) return { ok: false, code: 'locked' };
+        card.rotation = normaliseRotation(rotation);
+        return this.changed(card);
+    }
+
     /** Frees every card held by a participant (e.g. on disconnect). */
     releaseAllBy(by: string): CardState[] {
         const released: CardState[] = [];
@@ -163,6 +207,11 @@ export class RoomState {
         this.seq++;
         return { ok: true, card: { ...card } };
     }
+}
+
+function clampScale(scale: number): number {
+    const s = Number.isFinite(scale) ? scale : 1;
+    return Math.round(Math.min(Math.max(s, CARD_SCALE.min), CARD_SCALE.max) * 100) / 100;
 }
 
 function normaliseRotation(rad: number): number {

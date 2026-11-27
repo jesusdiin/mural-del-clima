@@ -1,19 +1,26 @@
 import { onScopeDispose, watch, type ShallowRef } from 'vue';
-import { DEMO_TEMPLATE, type RoomCode } from '@mural/shared';
+import { ACTIVE_TEMPLATE, type Canvas, type RoomCode } from '@mural/shared';
 import type { MuralEngine } from '@/mural/MuralEngine';
 import type { CardVisual } from '@/mural/types';
 import { useRoomUiStore } from '@/stores/room-ui';
 import { usePreferencesStore } from '@/stores/preferences';
 import { useToolsStore } from '@/stores/tools';
+import { useThemeStore } from '@/stores/theme';
+import { stickerSrc } from '@/features/stickers/catalog';
 import { loadFacilitatorKey } from './facilitator-keys';
 import { RoomClient, type InkMessage } from './RoomClient';
 
-// Phase 1 has a single neutral template. Later the room state will name its template.
-const CARD_VISUALS: CardVisual[] = DEMO_TEMPLATE.cards.map(({ id, title, color, batch }) => ({
+/** Card art rendered from the Climate Fresk PDF (see packages/shared climate-fresk-cards). */
+export function cardImage(id: string, side: 'front' | 'back', small: boolean): string {
+    return `/cards/adults-es/${id}-${side}${small ? '-sm' : ''}.webp`;
+}
+
+const CARD_VISUALS: CardVisual[] = ACTIVE_TEMPLATE.cards.map(({ id, title, number }) => ({
     id,
     title,
-    color,
-    label: `Lote ${batch + 1}`,
+    number,
+    front: cardImage(id, 'front', true),
+    back: cardImage(id, 'back', true),
 }));
 
 declare global {
@@ -24,6 +31,7 @@ declare global {
             inspectCard: MuralEngine['inspectCard'];
             cardCount: () => number;
             inkStats: MuralEngine['inkStats'];
+            engine: () => MuralEngine;
         };
     }
 }
@@ -36,6 +44,7 @@ export function useRoom(code: RoomCode, engine: ShallowRef<MuralEngine | null>) 
     const ui = useRoomUiStore();
     const prefs = usePreferencesStore();
     const tools = useToolsStore();
+    const theme = useThemeStore();
     ui.reset(code);
 
     let client: RoomClient | null = null;
@@ -50,6 +59,11 @@ export function useRoom(code: RoomCode, engine: ShallowRef<MuralEngine | null>) 
         });
         client = c;
         scene.setCardVisuals(CARD_VISUALS);
+        scene.setStickerCatalog(stickerSrc);
+        const syncSelected = () => {
+            ui.selectedInfo = ui.selectedCardId ? scene.cardInfo(ui.selectedCardId) : null;
+            ui.stickerInfo = ui.selectedStickerId ? scene.stickerInfo(ui.selectedStickerId) : null;
+        };
         const syncParticipants = () =>
             scene.setParticipants(ui.participants.map((p) => ({ ...p })));
 
@@ -59,7 +73,12 @@ export function useRoom(code: RoomCode, engine: ShallowRef<MuralEngine | null>) 
             scene.setSelfId(m.selfId);
             syncParticipants();
             scene.setCards(m.cards);
-            scene.setInk(m.strokes, m.connections);
+            scene.setInk(m.strokes, m.connections, m.stickers);
+            if (m.canvas) {
+                ui.canvas = m.canvas;
+                scene.setCanvas(m.canvas);
+            }
+            syncSelected();
             // After a reconnect the server may still hold locks from our previous socket,
             // while setCards() dropped any local drag: hand those cards back.
             for (const card of m.cards) {
@@ -73,13 +92,25 @@ export function useRoom(code: RoomCode, engine: ShallowRef<MuralEngine | null>) 
             syncParticipants();
             if (m.event === 'left') scene.removeCursor(m.participant.id);
         });
-        c.on('card', (m) => scene.applyPlacement(m.card));
-        c.on('ink', (m) => applyInk(scene, m));
+        c.on('card', (m) => {
+            scene.applyPlacement(m.card);
+            if (m.card.id === ui.selectedCardId) syncSelected();
+        });
+        c.on('ink', (m) => {
+            applyInk(scene, m);
+            if (m.type === 'sticker:updated' && m.sticker.id === ui.selectedStickerId) {
+                syncSelected();
+            }
+        });
         c.on('batch', (m) => {
             ui.applyBatch(m);
             scene.addCards(m.cards);
         });
         c.on('cursor', (m) => scene.setCursor(m.id, m.x, m.y));
+        c.on('canvas', (m) => {
+            ui.canvas = m.canvas;
+            scene.setCanvas(m.canvas);
+        });
         c.on('error', (m) => {
             if (m.code !== 'rate_limited') ui.lastError = m.code;
         });
@@ -89,17 +120,31 @@ export function useRoom(code: RoomCode, engine: ShallowRef<MuralEngine | null>) 
             scene.on('cardDrag', ({ id, x, y }) => c.sendCardMove(id, x, y)),
             scene.on('cardDrop', ({ id, x, y, rotation }) => c.releaseCard(id, x, y, rotation)),
             scene.on('pointerMove', ({ x, y }) => c.sendCursor(x, y)),
-            scene.on('strokeStart', ({ id, tool, color, x, y }) =>
-                c.startStroke(id, tool, color, x, y),
+            scene.on('strokeStart', ({ id, tool, color, size, x, y }) =>
+                c.startStroke(id, tool, color, x, y, size),
             ),
             scene.on('strokePoints', ({ id, points }) => c.addStrokePoints(id, points)),
             scene.on('strokeEnd', ({ id }) => c.endStroke(id)),
-            scene.on('erase', ({ strokes, connections }) => {
+            scene.on('erase', ({ strokes, connections, stickers }) => {
                 strokes.forEach((id) => c.removeStroke(id));
                 connections.forEach((id) => c.removeConnection(id));
+                stickers.forEach((id) => c.removeSticker(id));
             }),
+            scene.on('select', ({ selection }) => {
+                ui.selectedCardId = selection?.kind === 'card' ? selection.id : null;
+                ui.selectedStickerId = selection?.kind === 'sticker' ? selection.id : null;
+                syncSelected();
+            }),
+            scene.on('stickerPlace', ({ id, kind, x, y, scale, rotation, note }) =>
+                c.addSticker(id, kind, x, y, scale, rotation, note),
+            ),
+            scene.on('noteEdit', (edit) => (ui.noteEditing = edit)),
+            scene.on('stickerMove', ({ id, x, y, final }) => c.moveSticker(id, x, y, final)),
         );
-        scene.setTool(tools.effectiveTool, tools.color);
+        scene.setTool(tools.effectiveTool, tools.color, tools.size, tools.shapeStyle);
+        scene.setSticker(tools.stickerKind, tools.stickerScale);
+        scene.setNoteColor(tools.noteColor);
+        scene.setTheme(theme.theme);
 
         if (import.meta.env.DEV) {
             window.__mural = {
@@ -107,6 +152,7 @@ export function useRoom(code: RoomCode, engine: ShallowRef<MuralEngine | null>) 
                 inspectCard: (id) => scene.inspectCard(id),
                 cardCount: () => scene.cardCount(),
                 inkStats: () => scene.inkStats(),
+                engine: () => scene,
             };
         }
     }
@@ -120,8 +166,23 @@ export function useRoom(code: RoomCode, engine: ShallowRef<MuralEngine | null>) 
     );
 
     watch(
-        () => [tools.effectiveTool, tools.color] as const,
-        ([tool, color]) => engine.value?.setTool(tool, color),
+        () => [tools.effectiveTool, tools.color, tools.size, tools.shapeStyle] as const,
+        ([tool, color, size, style]) => engine.value?.setTool(tool, color, size, style),
+    );
+
+    watch(
+        () => tools.noteColor,
+        (c) => engine.value?.setNoteColor(c),
+    );
+
+    watch(
+        () => theme.theme,
+        (t) => engine.value?.setTheme(t),
+    );
+
+    watch(
+        () => [tools.stickerKind, tools.stickerScale] as const,
+        ([kind, scale]) => engine.value?.setSticker(kind, scale),
     );
 
     watch(
@@ -140,13 +201,55 @@ export function useRoom(code: RoomCode, engine: ShallowRef<MuralEngine | null>) 
     return {
         /** Asks the server to release the next batch. The server checks the role. */
         releaseNextBatch: () => client?.releaseBatch(ui.releasedBatches),
+        /** Turns the card over on everyone's mural. */
+        flipCard: (id: string) => client?.flipCard(id),
+        /** Resizes the card on everyone's mural (the server clamps it). */
+        scaleCard: (id: string, scale: number) => client?.scaleCard(id, scale),
+        /** Turns the card on everyone's mural by `delta` radians. */
+        rotateCard: (id: string, delta: number) => {
+            const info = engine.value?.cardInfo(id);
+            if (info) client?.rotateCard(id, info.rotation + delta);
+        },
+        /** Resizes / turns a sticker on everyone's mural. */
+        transformSticker: (id: string, scale: number, rotation: number) => {
+            client?.transformSticker(id, scale, rotation);
+            ui.stickerInfo = { scale, rotation };
+        },
+        /** Raises a sticker above every other table object. */
+        raiseSticker: (id: string) => {
+            const p = engine.value?.stickerPosition(id);
+            if (p) client?.moveSticker(id, p.x, p.y, true);
+        },
+        removeSticker: (id: string) => {
+            engine.value?.removeSticker(id);
+            client?.removeSticker(id);
+        },
+        /** Live preview of a post-it while typing (local only). */
+        previewNote: (id: string, text: string) => engine.value?.previewNote(id, text),
+        /** Saves a post-it / text box text for everyone. */
+        saveNote: (id: string, text: string) => {
+            engine.value?.previewNote(id, text);
+            client?.setStickerText(id, text);
+        },
+        editNote: (id: string) => engine.value?.editNote(id),
+        isNote: (id: string) => engine.value?.isNote(id) ?? false,
+        /** Changes the canvas size / paper for everyone. */
+        setCanvas: (canvas: Canvas) => {
+            ui.canvas = canvas;
+            engine.value?.setCanvas(canvas);
+            client?.setCanvas(canvas);
+        },
+        /** Removes our last stroke or sticker. */
+        undo: () => engine.value?.undo() ?? false,
+        /** Clears the local selection. */
+        deselect: () => engine.value?.select(null),
     };
 }
 
 function applyInk(scene: MuralEngine, m: InkMessage): void {
     switch (m.type) {
         case 'drawing:started':
-            return scene.startRemoteStroke(m.strokeId, m.tool, m.color, m.x, m.y);
+            return scene.startRemoteStroke(m.strokeId, m.tool, m.color, m.x, m.y, m.size ?? 1);
         case 'drawing:updated':
             return scene.appendRemoteStroke(m.strokeId, m.points);
         case 'drawing:committed':
@@ -158,5 +261,9 @@ function applyInk(scene: MuralEngine, m: InkMessage): void {
             return scene.addConnection(m.connection, m.fromStroke);
         case 'connection:removed':
             return scene.removeConnection(m.connectionId);
+        case 'sticker:updated':
+            return scene.applySticker(m.sticker);
+        case 'sticker:removed':
+            return scene.removeSticker(m.stickerId);
     }
 }

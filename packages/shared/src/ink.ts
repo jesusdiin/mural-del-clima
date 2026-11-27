@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { colorSchema, idSchema, LIMITS } from './domain';
 
-export const toolSchema = z.enum(['crayon', 'marker']);
+export const toolSchema = z.enum(['crayon', 'marker', 'pen', 'highlighter', 'brush']);
+
+/** Stroke thickness multiplier chosen in the toolbar. */
+export const strokeSizeSchema = z.number().min(0.25).max(4);
 export type Tool = z.infer<typeof toolSchema>;
 
 /** Integer world coordinates, flattened as [x0, y0, x1, y1, …]. */
@@ -19,6 +22,9 @@ export const strokeSchema = z.object({
     tool: toolSchema,
     color: colorSchema,
     points: pointListSchema(LIMITS.maxStrokePoints),
+    size: strokeSizeSchema.optional(),
+    /** Layer order among strokes and stickers (server-assigned on commit). Cards are always above. */
+    z: z.number().int().nonnegative().optional(),
 });
 export type Stroke = z.infer<typeof strokeSchema>;
 
@@ -35,3 +41,30 @@ export type Connection = z.infer<typeof connectionSchema>;
 export function pointCount(points: readonly number[]): number {
     return points.length / 2;
 }
+
+/** Catalogue id of a sticker image (the front owns the catalogue). */
+export const stickerKindSchema = z.string().regex(/^[a-z0-9-]{1,60}$/);
+
+export const STICKER_SCALE = { min: 0.25, max: 4 } as const;
+
+/** A sticker placed on the table. Layered with strokes by `z`; always below cards. */
+/** Post-its and text boxes are stickers with text: kinds `note` and `text`. */
+export const NOTE_KINDS = ['note', 'text'] as const;
+export const noteTextSchema = z.string().max(600);
+
+export const stickerSchema = z.object({
+    id: idSchema,
+    by: idSchema,
+    kind: stickerKindSchema,
+    text: noteTextSchema.optional(),
+    color: z
+        .string()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .optional(),
+    x: z.number().finite(),
+    y: z.number().finite(),
+    scale: z.number().min(STICKER_SCALE.min).max(STICKER_SCALE.max),
+    rotation: z.number().finite(),
+    z: z.number().int().nonnegative(),
+});
+export type Sticker = z.infer<typeof stickerSchema>;

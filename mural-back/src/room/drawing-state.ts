@@ -1,8 +1,11 @@
 import {
+    clampToMural,
     LIMITS,
     pointCount,
+    STICKER_SCALE,
     type Connection,
     type ErrorCode,
+    type Sticker,
     type Stroke,
     type Tool,
 } from '@mural/shared';
@@ -10,12 +13,14 @@ import {
 export interface InkSnapshot {
     strokes: Stroke[];
     connections: Connection[];
+    stickers: Sticker[];
 }
 
 export interface InkLimits {
     maxStrokePoints: number;
     maxRoomPoints: number;
     maxConnections: number;
+    maxStickers: number;
 }
 
 /** Returns the id of the top-most released card under a point, or null. */
@@ -29,6 +34,7 @@ export type EndResult =
     | { ok: true; kind: 'connection'; connection: Connection; fromStroke: string }
     | { ok: true; kind: 'discarded'; strokeId: string }
     | Fail;
+export type StickerResult = { ok: true; sticker: Sticker } | Fail;
 
 /**
  * Authoritative ink of a room: committed strokes, card-to-card connections and the
@@ -41,18 +47,27 @@ export class DrawingState {
     private readonly strokes = new Map<string, Stroke>();
     private readonly connections = new Map<string, Connection>();
     private readonly live = new Map<string, Stroke>();
+    private readonly stickers = new Map<string, Sticker>();
     private totalPoints = 0;
+    /** Layer counter shared by strokes and stickers: whatever was placed last is on top. */
+    private topZ = 0;
 
     constructor(
-        snapshot: InkSnapshot = { strokes: [], connections: [] },
+        snapshot: Partial<InkSnapshot> = {},
         private readonly limits: InkLimits = LIMITS,
     ) {
-        for (const stroke of snapshot.strokes) {
-            this.strokes.set(stroke.id, { ...stroke, points: [...stroke.points] });
+        for (const stroke of snapshot.strokes ?? []) {
+            const z = stroke.z ?? ++this.topZ;
+            this.strokes.set(stroke.id, { ...stroke, points: [...stroke.points], z });
             this.totalPoints += pointCount(stroke.points);
+            this.topZ = Math.max(this.topZ, z);
         }
-        for (const connection of snapshot.connections) {
+        for (const connection of snapshot.connections ?? []) {
             this.connections.set(connection.id, { ...connection });
+        }
+        for (const sticker of snapshot.stickers ?? []) {
+            this.stickers.set(sticker.id, { ...sticker });
+            this.topZ = Math.max(this.topZ, sticker.z);
         }
     }
 
@@ -60,7 +75,70 @@ export class DrawingState {
         return {
             strokes: [...this.strokes.values()].map((s) => ({ ...s, points: [...s.points] })),
             connections: [...this.connections.values()].map((c) => ({ ...c })),
+            stickers: [...this.stickers.values()].map((s) => ({ ...s })),
         };
+    }
+
+    // ---------- Stickers ----------
+
+    addSticker(
+        by: string,
+        id: string,
+        kind: string,
+        x: number,
+        y: number,
+        scale: number,
+        rotation: number,
+        text?: string,
+        color?: string,
+    ): StickerResult {
+        if (this.idTaken(id)) return { ok: false, code: 'bad_message' };
+        if (this.stickers.size >= this.limits.maxStickers) {
+            return { ok: false, code: 'limit_reached' };
+        }
+        const sticker: Sticker = {
+            id,
+            by,
+            kind,
+            ...clampToMural(x, y),
+            scale: Math.min(Math.max(scale, STICKER_SCALE.min), STICKER_SCALE.max),
+            rotation,
+            z: ++this.topZ,
+        };
+        if (text !== undefined) sticker.text = text;
+        if (color !== undefined) sticker.color = color;
+        this.stickers.set(id, sticker);
+        return { ok: true, sticker: { ...sticker } };
+    }
+
+    /** Moves a sticker; on the final drop it is raised above every other stroke/sticker. */
+    moveSticker(id: string, x: number, y: number, final: boolean): StickerResult {
+        const sticker = this.stickers.get(id);
+        if (!sticker) return { ok: false, code: 'not_found' };
+        Object.assign(sticker, clampToMural(x, y));
+        if (final) sticker.z = ++this.topZ;
+        return { ok: true, sticker: { ...sticker } };
+    }
+
+    /** Changes the text of a post-it / text box. */
+    setStickerText(id: string, text: string): StickerResult {
+        const sticker = this.stickers.get(id);
+        if (!sticker) return { ok: false, code: 'not_found' };
+        sticker.text = text;
+        return { ok: true, sticker: { ...sticker } };
+    }
+
+    /** Resizes / rotates a sticker in place (its layer does not change). */
+    transformSticker(id: string, scale: number, rotation: number): StickerResult {
+        const sticker = this.stickers.get(id);
+        if (!sticker) return { ok: false, code: 'not_found' };
+        sticker.scale = Math.min(Math.max(scale, STICKER_SCALE.min), STICKER_SCALE.max);
+        sticker.rotation = rotation;
+        return { ok: true, sticker: { ...sticker } };
+    }
+
+    removeSticker(id: string): boolean {
+        return this.stickers.delete(id);
     }
 
     get usedPoints(): number {
@@ -74,6 +152,7 @@ export class DrawingState {
         color: string,
         x: number,
         y: number,
+        size?: number,
     ): StartResult {
         if (this.idTaken(strokeId)) return { ok: false, code: 'bad_message' };
         // One pen per participant: an unfinished stroke is dropped when a new one starts.
@@ -82,6 +161,7 @@ export class DrawingState {
             return { ok: false, code: 'limit_reached' };
         }
         const stroke: Stroke = { id: strokeId, by, tool, color, points: [x, y] };
+        if (size !== undefined) stroke.size = size;
         this.live.set(strokeId, stroke);
         this.totalPoints += 1;
         return { ok: true, stroke: { ...stroke, points: [x, y] }, discarded };
@@ -141,6 +221,7 @@ export class DrawingState {
             };
         }
 
+        stroke.z = ++this.topZ;
         this.strokes.set(stroke.id, stroke);
         return { ok: true, kind: 'stroke', stroke: { ...stroke, points: [...stroke.points] } };
     }
@@ -176,6 +257,11 @@ export class DrawingState {
     }
 
     private idTaken(id: string): boolean {
-        return this.live.has(id) || this.strokes.has(id) || this.connections.has(id);
+        return (
+            this.live.has(id) ||
+            this.strokes.has(id) ||
+            this.connections.has(id) ||
+            this.stickers.has(id)
+        );
     }
 }

@@ -13,9 +13,15 @@ describe('cardContainsPoint', () => {
 
     it('accounts for rotation', () => {
         const rotated = { ...card, rotation: Math.PI / 2 };
-        // The long side now runs horizontally.
-        expect(cardContainsPoint(rotated, 500 + CARD_SIZE.height / 2 - 2, 500)).toBe(true);
-        expect(cardContainsPoint(rotated, 500, 500 + CARD_SIZE.height / 2 - 2)).toBe(false);
+        // The sides swap: the short side now runs horizontally.
+        expect(cardContainsPoint(rotated, 500, 500 + CARD_SIZE.width / 2 - 2)).toBe(true);
+        expect(cardContainsPoint(rotated, 500 + CARD_SIZE.height / 2 + 2, 500)).toBe(false);
+    });
+
+    it('accounts for scale', () => {
+        const big = { ...card, scale: 2 };
+        expect(cardContainsPoint(big, 500 + CARD_SIZE.width - 2, 500)).toBe(true);
+        expect(cardContainsPoint(big, 500 + CARD_SIZE.width + 2, 500)).toBe(false);
     });
 });
 

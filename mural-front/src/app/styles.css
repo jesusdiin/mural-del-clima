@@ -3,36 +3,102 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@font-face {
+    font-family: 'Parkinsans';
+    src: url('/brand/fonts/Parkinsans-Light.ttf') format('truetype');
+    font-weight: 300;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Parkinsans';
+    src: url('/brand/fonts/Parkinsans-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Parkinsans';
+    src: url('/brand/fonts/Parkinsans-SemiBold.ttf') format('truetype');
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Parkinsans';
+    src: url('/brand/fonts/Parkinsans-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Parkinsans';
+    src: url('/brand/fonts/Parkinsans-ExtraBold.ttf') format('truetype');
+    font-weight: 800;
+    font-style: normal;
+    font-display: swap;
+}
+
 /*
- * Palette: warm paper neutrals around a kraft mural, with an "ink" foreground and a
- * single marker accent. No gradients, no glass: the mural is the protagonist.
+ * HxNF identity manual (ARTO): white, black and beige #FAF5E1 as the base, flat accents
+ * used sparingly: green #0BE340, lime #E0FA49, orange #FF8636, blue #2E7DFC, pink #FD8CBB,
+ * red-pink #FC3169. Parkinsans everywhere (SemiBold titles, Regular body). Bold black
+ * outlines and flat offset shadows, like the printed stickers. Cards keep their own design.
  */
 :root {
-    --radius: 0.75rem;
-    --background: oklch(0.975 0.008 85);
-    --foreground: oklch(0.24 0.02 60);
-    --card: oklch(0.995 0.004 85);
+    --radius: 0.85rem;
+    --background: #faf5e1;
+    --foreground: #000000;
+    --card: #ffffff;
     --card-foreground: var(--foreground);
     --popover: var(--card);
     --popover-foreground: var(--foreground);
-    --primary: oklch(0.3 0.03 55);
-    --primary-foreground: oklch(0.98 0.01 85);
-    --secondary: oklch(0.93 0.02 80);
+    --primary: #000000;
+    --primary-foreground: #ffffff;
+    --secondary: #f3edd3;
     --secondary-foreground: var(--foreground);
-    --muted: oklch(0.94 0.012 80);
-    --muted-foreground: oklch(0.5 0.02 60);
-    --accent: oklch(0.72 0.16 45);
-    --accent-foreground: oklch(0.2 0.02 50);
-    --destructive: oklch(0.58 0.2 27);
-    --border: oklch(0.88 0.015 75);
-    --input: oklch(0.86 0.02 75);
-    --ring: oklch(0.72 0.16 45);
+    --muted: #f1ead0;
+    --muted-foreground: #55524a;
+    --accent: #e0fa49;
+    --accent-foreground: #000000;
+    --destructive: #fc3169;
+    --border: #000000;
+    --input: #000000;
+    --ring: #2e7dfc;
     --kraft: oklch(0.72 0.075 70);
+    --beige: #faf5e1;
+    --hx-green: #0be340;
+    --hx-lime: #e0fa49;
+    --hx-orange: #ff8636;
+    --hx-blue: #2e7dfc;
+    --hx-pink: #fd8cbb;
+    --hx-red: #fc3169;
+    --glow: 3px 3px 0 0 #000;
+    --panel-shadow: 3px 3px 0 0 #000;
+    --hover: var(--hx-lime);
+    --hover-foreground: #000000;
+}
+
+/* Dark mode: black base, beige ink and outlines, the same flat accents. */
+.dark {
+    --background: #0a0a0a;
+    --foreground: #faf5e1;
+    --card: #151515;
+    --secondary: #222222;
+    --secondary-foreground: var(--foreground);
+    --muted: #1d1d1d;
+    --muted-foreground: #b9b4a0;
+    --primary: #faf5e1;
+    --primary-foreground: #000000;
+    --border: #faf5e1;
+    --input: #faf5e1;
+    --glow: 3px 3px 0 0 #faf5e1;
+    --panel-shadow: 3px 3px 0 0 rgb(250 245 225 / 0.35);
 }
 
 @theme inline {
-    --font-sans: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
-    --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', monospace;
+    --font-sans: 'Parkinsans', ui-rounded, system-ui, sans-serif;
+    --font-mono: 'Parkinsans', system-ui, sans-serif;
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
@@ -56,6 +122,13 @@
     --color-input: var(--input);
     --color-ring: var(--ring);
     --color-kraft: var(--kraft);
+    --color-beige: var(--beige);
+    --color-hx-green: var(--hx-green);
+    --color-hx-lime: var(--hx-lime);
+    --color-hx-orange: var(--hx-orange);
+    --color-hx-blue: var(--hx-blue);
+    --color-hx-pink: var(--hx-pink);
+    --color-hx-red: var(--hx-red);
 }
 
 @layer base {
@@ -70,4 +143,114 @@
     body {
         @apply bg-background text-foreground font-sans antialiased;
     }
+}
+
+/* ---------- HxNF chrome (uses theme variables: works in light and dark) ---------- */
+
+body {
+    background-color: var(--background);
+    color: var(--foreground);
+}
+
+/* Floating panels: sheet with a bold outline and a flat offset shadow (sticker style). */
+.hud-panel {
+    border-radius: var(--radius-lg);
+    border: 2px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: var(--panel-shadow);
+}
+
+/* Small section label. */
+.term-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+}
+
+/* Icon / tool button. */
+.hx-icon {
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: calc(var(--radius) - 4px);
+    color: var(--foreground);
+    transition: background-color 0.15s;
+}
+.hx-icon:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--hover-foreground);
+}
+.hx-icon:disabled {
+    opacity: 0.3;
+}
+.hx-icon.is-on,
+.hx-icon.is-on:hover {
+    background: var(--foreground);
+    color: var(--background);
+}
+
+/* Buttons: solid pill by default; lime, ghost and danger variants. */
+.hx-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    border: 2px solid var(--foreground);
+    padding: 0.4rem 0.9rem;
+    font-weight: 600;
+    font-size: 0.85rem;
+    background: var(--foreground);
+    color: var(--background);
+    transition:
+        transform 0.1s,
+        box-shadow 0.1s,
+        background-color 0.1s;
+}
+.hx-btn:hover:not(:disabled) {
+    transform: translate(-1px, -1px);
+    box-shadow: var(--panel-shadow);
+    background: var(--hx-blue);
+    border-color: var(--hx-blue);
+    color: #fff;
+}
+.hx-btn:disabled {
+    opacity: 0.4;
+}
+.hx-btn.lime {
+    background: var(--hx-lime);
+    color: #000;
+    border-color: #000;
+}
+.hx-btn.lime:hover:not(:disabled) {
+    background: var(--hx-lime);
+    color: #000;
+    border-color: #000;
+}
+.hx-btn.ghost {
+    background: transparent;
+    color: var(--foreground);
+}
+.hx-btn.ghost:hover:not(:disabled) {
+    background: var(--hx-lime);
+    border-color: #000;
+    color: #000;
+}
+.hx-btn.danger {
+    background: transparent;
+    color: var(--hx-red);
+    border-color: var(--hx-red);
+}
+.hx-btn.danger:hover:not(:disabled) {
+    background: var(--hx-red);
+    border-color: var(--hx-red);
+    color: #fff;
+}
+
+::selection {
+    background: var(--hx-lime);
+    color: #000;
 }

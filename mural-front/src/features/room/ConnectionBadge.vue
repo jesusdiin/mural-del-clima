@@ -7,7 +7,7 @@ const props = defineProps<{ status: ConnectionStatus }>();
 const view = computed(() => {
     switch (props.status) {
         case 'open':
-            return { label: 'En línea', dot: 'bg-emerald-500' };
+            return { label: 'En línea', dot: 'bg-hx-green' };
         case 'connecting':
             return { label: 'Conectando…', dot: 'bg-amber-500 animate-pulse' };
         case 'reconnecting':
@@ -20,7 +20,7 @@ const view = computed(() => {
 
 <template>
     <span
-        class="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground"
+        class="inline-flex items-center gap-2 text-xs text-muted-foreground"
         data-testid="connection-status"
         :data-status="status"
     >

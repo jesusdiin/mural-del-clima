@@ -1,0 +1,238 @@
+{
+    "categories": [
+        {
+            "id": "frases-varios",
+            "name": "Frases Varios",
+            "stickers": [
+                {
+                    "id": "frases-varios-colectivo",
+                    "src": "/stickers/frases-varios/colectivo.webp",
+                    "w": 405,
+                    "h": 512
+                },
+                {
+                    "id": "frases-varios-creatividad",
+                    "src": "/stickers/frases-varios/creatividad.webp",
+                    "w": 418,
+                    "h": 512
+                },
+                {
+                    "id": "frases-varios-energia-justa",
+                    "src": "/stickers/frases-varios/energia-justa.webp",
+                    "w": 512,
+                    "h": 243
+                },
+                {
+                    "id": "frases-varios-hackerin1",
+                    "src": "/stickers/frases-varios/hackerin1.webp",
+                    "w": 512,
+                    "h": 512
+                },
+                {
+                    "id": "frases-varios-mas-ideas",
+                    "src": "/stickers/frases-varios/mas-ideas.webp",
+                    "w": 512,
+                    "h": 508
+                },
+                {
+                    "id": "frases-varios-renovar",
+                    "src": "/stickers/frases-varios/renovar.webp",
+                    "w": 512,
+                    "h": 207
+                },
+                {
+                    "id": "frases-varios-soluciones",
+                    "src": "/stickers/frases-varios/soluciones.webp",
+                    "w": 512,
+                    "h": 408
+                },
+                {
+                    "id": "frases-varios-somos-cambio",
+                    "src": "/stickers/frases-varios/somos-cambio.webp",
+                    "w": 512,
+                    "h": 499
+                }
+            ]
+        },
+        {
+            "id": "futuro",
+            "name": "Futuro",
+            "stickers": [
+                {
+                    "id": "futuro-futuro-1",
+                    "src": "/stickers/futuro/futuro-1.webp",
+                    "w": 512,
+                    "h": 205
+                },
+                {
+                    "id": "futuro-futuro-2",
+                    "src": "/stickers/futuro/futuro-2.webp",
+                    "w": 512,
+                    "h": 205
+                },
+                {
+                    "id": "futuro-futuro-3",
+                    "src": "/stickers/futuro/futuro-3.webp",
+                    "w": 512,
+                    "h": 205
+                },
+                {
+                    "id": "futuro-futuro-4",
+                    "src": "/stickers/futuro/futuro-4.webp",
+                    "w": 512,
+                    "h": 205
+                },
+                {
+                    "id": "futuro-futuro-5",
+                    "src": "/stickers/futuro/futuro-5.webp",
+                    "w": 512,
+                    "h": 205
+                },
+                {
+                    "id": "futuro-futuro",
+                    "src": "/stickers/futuro/futuro.webp",
+                    "w": 512,
+                    "h": 205
+                }
+            ]
+        },
+        {
+            "id": "hxnf",
+            "name": "HXNF",
+            "stickers": [
+                {
+                    "id": "hxnf-stickerhxnf-1",
+                    "src": "/stickers/hxnf/stickerhxnf-1.webp",
+                    "w": 512,
+                    "h": 206
+                },
+                {
+                    "id": "hxnf-stickerhxnf-2",
+                    "src": "/stickers/hxnf/stickerhxnf-2.webp",
+                    "w": 512,
+                    "h": 206
+                },
+                {
+                    "id": "hxnf-stickerhxnf-3",
+                    "src": "/stickers/hxnf/stickerhxnf-3.webp",
+                    "w": 512,
+                    "h": 206
+                },
+                {
+                    "id": "hxnf-stickerhxnf-4",
+                    "src": "/stickers/hxnf/stickerhxnf-4.webp",
+                    "w": 512,
+                    "h": 206
+                },
+                {
+                    "id": "hxnf-stickerhxnf-5",
+                    "src": "/stickers/hxnf/stickerhxnf-5.webp",
+                    "w": 512,
+                    "h": 206
+                },
+                {
+                    "id": "hxnf-stickerhxnf",
+                    "src": "/stickers/hxnf/stickerhxnf.webp",
+                    "w": 512,
+                    "h": 206
+                }
+            ]
+        },
+        {
+            "id": "mascotas",
+            "name": "Mascotas",
+            "stickers": [
+                {
+                    "id": "mascotas-abaniquin",
+                    "src": "/stickers/mascotas/abaniquin.webp",
+                    "w": 296,
+                    "h": 512
+                },
+                {
+                    "id": "mascotas-hidraulin",
+                    "src": "/stickers/mascotas/hidraulin.webp",
+                    "w": 512,
+                    "h": 469
+                },
+                {
+                    "id": "mascotas-nubecin",
+                    "src": "/stickers/mascotas/nubecin.webp",
+                    "w": 512,
+                    "h": 430
+                },
+                {
+                    "id": "mascotas-panelin",
+                    "src": "/stickers/mascotas/panelin.webp",
+                    "w": 512,
+                    "h": 484
+                }
+            ]
+        },
+        {
+            "id": "mini-1",
+            "name": "Mini 1",
+            "stickers": [
+                {
+                    "id": "mini-1-agua",
+                    "src": "/stickers/mini-1/agua.webp",
+                    "w": 308,
+                    "h": 442
+                },
+                {
+                    "id": "mini-1-corazon",
+                    "src": "/stickers/mini-1/corazon.webp",
+                    "w": 439,
+                    "h": 398
+                },
+                {
+                    "id": "mini-1-leaf",
+                    "src": "/stickers/mini-1/leaf.webp",
+                    "w": 354,
+                    "h": 435
+                },
+                {
+                    "id": "mini-1-rayo",
+                    "src": "/stickers/mini-1/rayo.webp",
+                    "w": 330,
+                    "h": 446
+                },
+                {
+                    "id": "mini-1-solecito",
+                    "src": "/stickers/mini-1/solecito.webp",
+                    "w": 492,
+                    "h": 486
+                }
+            ]
+        },
+        {
+            "id": "mini-2",
+            "name": "Mini 2",
+            "stickers": [
+                {
+                    "id": "mini-2-sun-blue",
+                    "src": "/stickers/mini-2/sun-blue.webp",
+                    "w": 439,
+                    "h": 439
+                },
+                {
+                    "id": "mini-2-sun-orange",
+                    "src": "/stickers/mini-2/sun-orange.webp",
+                    "w": 439,
+                    "h": 439
+                },
+                {
+                    "id": "mini-2-sun-pink-1",
+                    "src": "/stickers/mini-2/sun-pink-1.webp",
+                    "w": 439,
+                    "h": 439
+                },
+                {
+                    "id": "mini-2-sun-pink",
+                    "src": "/stickers/mini-2/sun-pink.webp",
+                    "w": 439,
+                    "h": 439
+                }
+            ]
+        }
+    ]
+}

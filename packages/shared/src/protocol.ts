@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+    canvasSchema,
     cardStateSchema,
     colorSchema,
     coordSchema,
@@ -8,7 +9,17 @@ import {
     participantNameSchema,
     participantSchema,
 } from './domain';
-import { connectionSchema, pointListSchema, strokeSchema, toolSchema } from './ink';
+import {
+    connectionSchema,
+    pointListSchema,
+    STICKER_SCALE,
+    stickerKindSchema,
+    noteTextSchema,
+    stickerSchema,
+    strokeSchema,
+    strokeSizeSchema,
+    toolSchema,
+} from './ink';
 
 /**
  * Realtime protocol v1.
@@ -44,13 +55,48 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
         y: coordSchema,
         rotation: coordSchema,
     }),
+    z.object({ v, type: z.literal('card:flip'), cardId: idSchema }),
+    z.object({ v, type: z.literal('card:scale'), cardId: idSchema, scale: coordSchema }),
+    z.object({ v, type: z.literal('card:rotate'), cardId: idSchema, rotation: coordSchema }),
     z.object({ v, type: z.literal('player:cursor'), x: coordSchema, y: coordSchema }),
+    z.object({
+        v,
+        type: z.literal('sticker:add'),
+        stickerId: idSchema,
+        kind: stickerKindSchema,
+        x: coordSchema,
+        y: coordSchema,
+        scale: z.number().min(STICKER_SCALE.min).max(STICKER_SCALE.max),
+        rotation: coordSchema,
+        text: noteTextSchema.optional(),
+        color: colorSchema.optional(),
+    }),
+    z.object({ v, type: z.literal('sticker:text'), stickerId: idSchema, text: noteTextSchema }),
+    z.object({ v, type: z.literal('canvas:set'), canvas: canvasSchema }),
+    /** `final: false` while dragging (relayed only); `final: true` on drop (persisted, raised to top). */
+    z.object({
+        v,
+        type: z.literal('sticker:move'),
+        stickerId: idSchema,
+        x: coordSchema,
+        y: coordSchema,
+        final: z.boolean(),
+    }),
+    z.object({ v, type: z.literal('sticker:remove'), stickerId: idSchema }),
+    z.object({
+        v,
+        type: z.literal('sticker:transform'),
+        stickerId: idSchema,
+        scale: z.number().min(STICKER_SCALE.min).max(STICKER_SCALE.max),
+        rotation: coordSchema,
+    }),
     z.object({
         v,
         type: z.literal('drawing:start'),
         strokeId: idSchema,
         tool: toolSchema,
         color: colorSchema,
+        size: strokeSizeSchema.optional(),
         x: z.number().int(),
         y: z.number().int(),
     }),
@@ -96,7 +142,12 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
         batchCount: z.number().int().nonnegative(),
         strokes: z.array(strokeSchema),
         connections: z.array(connectionSchema),
+        stickers: z.array(stickerSchema),
+        canvas: canvasSchema.optional(),
     }),
+    z.object({ v, type: z.literal('canvas:updated'), canvas: canvasSchema, by: idSchema }),
+    z.object({ v, type: z.literal('sticker:updated'), sticker: stickerSchema }),
+    z.object({ v, type: z.literal('sticker:removed'), stickerId: idSchema, by: idSchema }),
     // Ink, live (sent to the others only): the stroke being drawn.
     z.object({
         v,
@@ -105,6 +156,7 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
         by: idSchema,
         tool: toolSchema,
         color: colorSchema,
+        size: strokeSizeSchema.optional(),
         x: z.number().int(),
         y: z.number().int(),
     }),

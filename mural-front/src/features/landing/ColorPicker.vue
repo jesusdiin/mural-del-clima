@@ -13,8 +13,12 @@ const model = defineModel<string>({ required: true });
             role="radio"
             :aria-checked="model === color"
             :aria-label="color"
-            class="size-7 rounded-full ring-offset-2 ring-offset-card transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            :class="model === color ? 'ring-2 ring-foreground scale-110' : ''"
+            class="size-7 rounded-full ring-offset-2 ring-offset-black transition-[transform,box-shadow] hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            :class="
+                model === color
+                    ? 'scale-110 ring-2 ring-foreground ring-offset-2 ring-offset-card'
+                    : ''
+            "
             :style="{ backgroundColor: color }"
             @click="model = color"
         />

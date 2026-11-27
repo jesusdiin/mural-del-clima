@@ -1,7 +1,10 @@
 import { Server, type Connection, type WSMessage } from 'partyserver';
 import {
+    canvasSchema,
+    DEFAULT_CANVAS,
+    type Canvas,
     clientMessageSchema,
-    DEMO_TEMPLATE,
+    ACTIVE_TEMPLATE,
     LIMITS,
     parseJson,
     type CardState,
@@ -34,7 +37,7 @@ const STORAGE_KEYS = {
 } as const;
 
 /** Everything persisted for a room under STORAGE_KEYS.room. */
-type PersistedRoom = RoomSnapshot & Partial<InkSnapshot>;
+type PersistedRoom = RoomSnapshot & Partial<InkSnapshot> & { canvas?: Canvas };
 
 function isSnapshot(value: unknown): value is PersistedRoom {
     return (
@@ -59,6 +62,7 @@ export class MuralRoom extends Server<Cloudflare.Env> {
     private created = false;
     private facilitatorKeyHash: string | null = null;
     private persistTimer: ReturnType<typeof setTimeout> | null = null;
+    private canvas: Canvas = { ...DEFAULT_CANVAS };
     private readonly buckets = new WeakMap<Connection, TokenBucket>();
     /** Per-connection message queue: keeps order even though `hello` verification is async. */
     private readonly queues = new WeakMap<Connection, Promise<void>>();
@@ -69,12 +73,18 @@ export class MuralRoom extends Server<Cloudflare.Env> {
             (await this.ctx.storage.get<string>(STORAGE_KEYS.facilitatorKeyHash)) ?? null;
         const saved = await this.ctx.storage.get<unknown>(STORAGE_KEYS.room);
         this.room = isSnapshot(saved)
-            ? RoomState.fromSnapshot(DEMO_TEMPLATE, saved)
-            : RoomState.create(DEMO_TEMPLATE);
-        // Snapshots written before ink existed have no strokes/connections.
+            ? RoomState.fromSnapshot(ACTIVE_TEMPLATE, saved)
+            : RoomState.create(ACTIVE_TEMPLATE);
+        const canvas = canvasSchema.safeParse(isSnapshot(saved) ? saved.canvas : undefined);
+        this.canvas = canvas.success ? canvas.data : { ...DEFAULT_CANVAS };
+        // Snapshots written before ink/stickers existed lack those fields.
         this.ink = new DrawingState(
             isSnapshot(saved)
-                ? { strokes: saved.strokes ?? [], connections: saved.connections ?? [] }
+                ? {
+                      strokes: saved.strokes ?? [],
+                      connections: saved.connections ?? [],
+                      stickers: saved.stickers ?? [],
+                  }
                 : undefined,
         );
     }
@@ -131,6 +141,7 @@ export class MuralRoom extends Server<Cloudflare.Env> {
             releasedBatches: this.room.releasedBatches,
             batchCount: this.room.batchCount,
             ...this.ink.snapshot(),
+            canvas: this.canvas,
         });
     }
 
@@ -219,6 +230,29 @@ export class MuralRoom extends Server<Cloudflare.Env> {
                 );
                 this.schedulePersist();
                 return;
+            case 'card:flip':
+                this.applyCard(connection, this.room.flip(m.cardId, by), m.cardId);
+                this.schedulePersist();
+                return;
+            case 'card:rotate':
+                this.applyCard(connection, this.room.rotate(m.cardId, by, m.rotation), m.cardId);
+                this.schedulePersist();
+                return;
+            case 'card:scale':
+                this.applyCard(connection, this.room.resize(m.cardId, by, m.scale), m.cardId);
+                this.schedulePersist();
+                return;
+            case 'canvas:set':
+                this.canvas = m.canvas;
+                this.broadcastJson({ v: 1, type: 'canvas:updated', canvas: m.canvas, by });
+                this.schedulePersist();
+                return;
+            case 'sticker:add':
+            case 'sticker:move':
+            case 'sticker:remove':
+            case 'sticker:text':
+            case 'sticker:transform':
+                return this.handleSticker(connection, m);
             case 'batch:release':
                 return this.releaseBatch(connection, participant, m.batch);
             case 'drawing:start':
@@ -248,7 +282,7 @@ export class MuralRoom extends Server<Cloudflare.Env> {
         const by = connection.id;
         switch (m.type) {
             case 'drawing:start': {
-                const r = this.ink.start(by, m.strokeId, m.tool, m.color, m.x, m.y);
+                const r = this.ink.start(by, m.strokeId, m.tool, m.color, m.x, m.y, m.size);
                 if (!r.ok) {
                     this.reject(connection, r.code, m.strokeId);
                     return this.send(connection, {
@@ -258,7 +292,7 @@ export class MuralRoom extends Server<Cloudflare.Env> {
                     });
                 }
                 this.broadcastDiscarded(r.discarded);
-                const { id, tool, color } = r.stroke;
+                const { id, tool, color, size } = r.stroke;
                 this.broadcastJson(
                     {
                         v: 1,
@@ -267,6 +301,7 @@ export class MuralRoom extends Server<Cloudflare.Env> {
                         by,
                         tool,
                         color,
+                        ...(size !== undefined ? { size } : {}),
                         x: m.x,
                         y: m.y,
                     },
@@ -321,6 +356,69 @@ export class MuralRoom extends Server<Cloudflare.Env> {
                 this.schedulePersist();
                 return;
         }
+    }
+
+    /** Stickers: live drags go to the others; adds, drops and removals go to everyone. */
+    private handleSticker(
+        connection: Connection,
+        m: Extract<
+            ClientMessage,
+            {
+                type:
+                    | 'sticker:add'
+                    | 'sticker:move'
+                    | 'sticker:remove'
+                    | 'sticker:transform'
+                    | 'sticker:text';
+            }
+        >,
+    ): void {
+        const by = connection.id;
+        if (m.type === 'sticker:remove') {
+            if (!this.ink.removeSticker(m.stickerId)) {
+                return this.reject(connection, 'not_found', m.stickerId);
+            }
+            this.broadcastJson({ v: 1, type: 'sticker:removed', stickerId: m.stickerId, by });
+            this.schedulePersist();
+            return;
+        }
+        const r =
+            m.type === 'sticker:add'
+                ? this.ink.addSticker(
+                      by,
+                      m.stickerId,
+                      m.kind,
+                      m.x,
+                      m.y,
+                      m.scale,
+                      m.rotation,
+                      m.text,
+                      m.color,
+                  )
+                : m.type === 'sticker:text'
+                  ? this.ink.setStickerText(m.stickerId, m.text)
+                  : m.type === 'sticker:transform'
+                    ? this.ink.transformSticker(m.stickerId, m.scale, m.rotation)
+                    : this.ink.moveSticker(m.stickerId, m.x, m.y, m.final);
+        if (!r.ok) {
+            this.reject(connection, r.code, m.stickerId);
+            if (m.type === 'sticker:add') {
+                // Undo the sender's optimistic sticker.
+                this.send(connection, {
+                    v: 1,
+                    type: 'sticker:removed',
+                    stickerId: m.stickerId,
+                    by,
+                });
+            }
+            return;
+        }
+        const live = m.type === 'sticker:move' && !m.final;
+        this.broadcastJson(
+            { v: 1, type: 'sticker:updated', sticker: r.sticker },
+            live ? [by] : undefined,
+        );
+        if (!live) this.schedulePersist();
     }
 
     private broadcastDiscarded(strokeIds: string[]): void {
@@ -404,7 +502,11 @@ export class MuralRoom extends Server<Cloudflare.Env> {
         if (this.persistTimer) return;
         this.persistTimer = setTimeout(() => {
             this.persistTimer = null;
-            const persisted: PersistedRoom = { ...this.room.snapshot(), ...this.ink.snapshot() };
+            const persisted: PersistedRoom = {
+                ...this.room.snapshot(),
+                ...this.ink.snapshot(),
+                canvas: this.canvas,
+            };
             void this.ctx.storage.put(STORAGE_KEYS.room, persisted);
         }, PERSIST_DEBOUNCE_MS);
     }
