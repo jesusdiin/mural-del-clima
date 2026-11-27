@@ -10,7 +10,8 @@ import {
     type Participant,
     type ServerMessage,
 } from '@mural/shared';
-import { RoomState } from './room-state';
+import { generateKey, hashKey, verifyKey } from './facilitator-key';
+import { RoomState, type RoomSnapshot } from './room-state';
 import { TokenBucket } from './rate-limit';
 
 /** Close codes the client understands (4000–4999 are application-defined). */
@@ -25,10 +26,24 @@ interface ConnState {
 }
 
 const PERSIST_DEBOUNCE_MS = 1000;
-const STORAGE_KEYS = { created: 'created', cards: 'cards' } as const;
+const STORAGE_KEYS = {
+    created: 'created',
+    facilitatorKeyHash: 'facilitatorKeyHash',
+    room: 'room',
+} as const;
+
+function isSnapshot(value: unknown): value is RoomSnapshot {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        typeof (value as RoomSnapshot).releasedBatches === 'number' &&
+        Array.isArray((value as RoomSnapshot).cards)
+    );
+}
 
 /**
- * One Durable Object per session room. Authoritative for card placement and locks.
+ * One Durable Object per session room. Authoritative for batches, card placement, locks
+ * and roles.
  * Hibernation is off in this phase: in-memory state lives as long as the DO; card
  * placement is persisted to DO storage and restored in onStart.
  */
@@ -37,22 +52,37 @@ export class MuralRoom extends Server<Cloudflare.Env> {
 
     private room!: RoomState;
     private created = false;
+    private facilitatorKeyHash: string | null = null;
     private persistTimer: ReturnType<typeof setTimeout> | null = null;
     private readonly buckets = new WeakMap<Connection, TokenBucket>();
+    /** Per-connection message queue: keeps order even though `hello` verification is async. */
+    private readonly queues = new WeakMap<Connection, Promise<void>>();
 
     override async onStart(): Promise<void> {
         this.created = (await this.ctx.storage.get<boolean>(STORAGE_KEYS.created)) ?? false;
-        const saved = await this.ctx.storage.get<CardState[]>(STORAGE_KEYS.cards);
-        this.room = saved ? RoomState.fromSnapshot(saved) : RoomState.fromTemplate(DEMO_TEMPLATE);
+        this.facilitatorKeyHash =
+            (await this.ctx.storage.get<string>(STORAGE_KEYS.facilitatorKeyHash)) ?? null;
+        const saved = await this.ctx.storage.get<unknown>(STORAGE_KEYS.room);
+        this.room = isSnapshot(saved)
+            ? RoomState.fromSnapshot(DEMO_TEMPLATE, saved)
+            : RoomState.create(DEMO_TEMPLATE);
     }
 
-    /** Internal HTTP API used by the Worker entry: POST creates the room, GET checks it. */
+    /**
+     * Internal HTTP API used by the Worker entry. POST creates the room and returns the
+     * facilitator key (only its hash is stored); GET checks the room exists.
+     */
     override async onRequest(request: Request): Promise<Response> {
         if (request.method === 'POST') {
             if (this.created) return new Response('exists', { status: 409 });
+            const facilitatorKey = generateKey();
+            this.facilitatorKeyHash = await hashKey(facilitatorKey);
             this.created = true;
-            await this.ctx.storage.put(STORAGE_KEYS.created, true);
-            return new Response('created', { status: 201 });
+            await this.ctx.storage.put({
+                [STORAGE_KEYS.created]: true,
+                [STORAGE_KEYS.facilitatorKeyHash]: this.facilitatorKeyHash,
+            });
+            return Response.json({ facilitatorKey }, { status: 201 });
         }
         if (request.method === 'GET') {
             return new Response(null, { status: this.created ? 204 : 404 });
@@ -85,8 +115,10 @@ export class MuralRoom extends Server<Cloudflare.Env> {
             type: 'room:state',
             seq: this.room.seq,
             selfId: connection.id,
-            cards: this.room.snapshot(),
+            cards: this.room.cardList(),
             participants: this.participants(),
+            releasedBatches: this.room.releasedBatches,
+            batchCount: this.room.batchCount,
         });
     }
 
@@ -98,7 +130,14 @@ export class MuralRoom extends Server<Cloudflare.Env> {
         const parsed = clientMessageSchema.safeParse(parseJson(raw));
         if (!parsed.success) return this.reject(connection, 'bad_message');
 
-        this.handle(connection, parsed.data);
+        const message = parsed.data;
+        const previous = this.queues.get(connection) ?? Promise.resolve();
+        const next = previous
+            .then(() => this.handle(connection, message))
+            .catch((error: unknown) => {
+                console.error('[room] message handling failed', error);
+            });
+        this.queues.set(connection, next);
     }
 
     override onClose(connection: Connection<ConnState>): void {
@@ -118,12 +157,20 @@ export class MuralRoom extends Server<Cloudflare.Env> {
         this.schedulePersist();
     }
 
-    private handle(connection: Connection<ConnState>, m: ClientMessage): void {
+    private async handle(connection: Connection<ConnState>, m: ClientMessage): Promise<void> {
         const by = connection.id;
         const participant = connection.state?.participant ?? null;
 
         if (m.type === 'room:hello') {
-            const next: Participant = { id: by, name: m.name, color: m.color };
+            const isFacilitator = await verifyKey(m.facilitatorKey, this.facilitatorKeyHash);
+            if (m.facilitatorKey && !isFacilitator)
+                this.reject(connection, 'forbidden', 'facilitatorKey');
+            const next: Participant = {
+                id: by,
+                name: m.name,
+                color: m.color,
+                role: isFacilitator ? 'facilitator' : 'participant',
+            };
             connection.setState({ participant: next });
             this.broadcastJson({
                 v: 1,
@@ -159,7 +206,25 @@ export class MuralRoom extends Server<Cloudflare.Env> {
                 );
                 this.schedulePersist();
                 return;
+            case 'batch:release':
+                return this.releaseBatch(connection, participant, m.batch);
         }
+    }
+
+    private releaseBatch(connection: Connection, participant: Participant, batch: number): void {
+        if (participant.role !== 'facilitator') {
+            return this.reject(connection, 'forbidden', 'batch:release');
+        }
+        const result = this.room.releaseBatch(batch);
+        if (!result.ok) return this.reject(connection, result.code, `batch:${batch}`);
+        this.broadcastJson({
+            v: 1,
+            type: 'batch:released',
+            seq: this.room.seq,
+            batch: result.batch,
+            cards: result.cards,
+        });
+        this.schedulePersist();
     }
 
     private applyCard(
@@ -171,7 +236,7 @@ export class MuralRoom extends Server<Cloudflare.Env> {
         if (!result.ok) {
             this.reject(connection, result.code, ref);
             // Re-sync the sender so its optimistic view snaps back to the truth.
-            const truth = this.room.snapshot().find((c) => c.id === ref);
+            const truth = this.room.cardList().find((c) => c.id === ref);
             if (truth)
                 this.send(connection, {
                     v: 1,
@@ -221,7 +286,7 @@ export class MuralRoom extends Server<Cloudflare.Env> {
         if (this.persistTimer) return;
         this.persistTimer = setTimeout(() => {
             this.persistTimer = null;
-            void this.ctx.storage.put(STORAGE_KEYS.cards, this.room.snapshot());
+            void this.ctx.storage.put(STORAGE_KEYS.room, this.room.snapshot());
         }, PERSIST_DEBOUNCE_MS);
     }
 }

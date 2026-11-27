@@ -3,6 +3,8 @@ export interface CardVisual {
     id: string;
     title: string;
     color: string;
+    /** Small caption at the bottom of the card, e.g. its batch. */
+    label?: string;
 }
 
 export interface CardPlacement {

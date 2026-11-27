@@ -19,7 +19,19 @@ const v = z.literal(PROTOCOL_VERSION);
 // ---------- Client → Server ----------
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
-    z.object({ v, type: z.literal('room:hello'), name: participantNameSchema, color: colorSchema }),
+    z.object({
+        v,
+        type: z.literal('room:hello'),
+        name: participantNameSchema,
+        color: colorSchema,
+        /** Secret handed to the room creator; proves the facilitator role. */
+        facilitatorKey: z.string().min(1).max(64).optional(),
+    }),
+    z.object({
+        v,
+        type: z.literal('batch:release'),
+        batch: z.number().int().nonnegative().max(99),
+    }),
     z.object({ v, type: z.literal('card:grab'), cardId: idSchema }),
     z.object({ v, type: z.literal('card:move'), cardId: idSchema, x: coordSchema, y: coordSchema }),
     z.object({
@@ -45,6 +57,8 @@ export const errorCodeSchema = z.enum([
     'locked',
     'not_owner',
     'room_full',
+    'forbidden',
+    'out_of_order',
 ]);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
@@ -54,8 +68,18 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
         type: z.literal('room:state'),
         seq: z.number().int(),
         selfId: idSchema,
+        /** Only released cards: future batches never reach the client. */
         cards: z.array(cardStateSchema),
         participants: z.array(participantSchema),
+        releasedBatches: z.number().int().nonnegative(),
+        batchCount: z.number().int().nonnegative(),
+    }),
+    z.object({
+        v,
+        type: z.literal('batch:released'),
+        seq: z.number().int(),
+        batch: z.number().int().nonnegative(),
+        cards: z.array(cardStateSchema),
     }),
     z.object({
         v,

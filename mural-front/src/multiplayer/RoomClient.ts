@@ -20,6 +20,7 @@ export interface RoomClientEvents {
     state: ServerMessageOf<'room:state'>;
     presence: ServerMessageOf<'room:presence'>;
     card: ServerMessageOf<'card:updated'>;
+    batch: ServerMessageOf<'batch:released'>;
     cursor: ServerMessageOf<'player:cursor'>;
     error: ServerMessageOf<'error'>;
 }
@@ -36,6 +37,8 @@ export interface RoomClientOptions {
     code: RoomCode;
     name: string;
     color: string;
+    /** Present only for the room creator; the server decides the role. */
+    facilitatorKey?: string;
 }
 
 /**
@@ -47,6 +50,7 @@ export class RoomClient extends Emitter<RoomClientEvents> {
     readonly id = randomId('p_');
     private readonly socket: PartySocket;
     private identity: { name: string; color: string };
+    private readonly facilitatorKey: string | undefined;
     private hasConnected = false;
     private status: ConnectionStatus = 'connecting';
 
@@ -61,6 +65,7 @@ export class RoomClient extends Emitter<RoomClientEvents> {
     constructor(options: RoomClientOptions) {
         super();
         this.identity = { name: options.name, color: options.color };
+        this.facilitatorKey = options.facilitatorKey;
         this.socket = new PartySocket({
             host: realtimeHost(),
             party: PARTY_NAME,
@@ -86,9 +91,23 @@ export class RoomClient extends Emitter<RoomClientEvents> {
         this.send(clientMsg({ type: 'card:release', cardId, x, y, rotation }));
     }
 
+    releaseBatch(batch: number): void {
+        this.send(clientMsg({ type: 'batch:release', batch }));
+    }
+
     updateIdentity(name: string, color: string): void {
         this.identity = { name, color };
-        this.send(clientMsg({ type: 'room:hello', ...this.identity }));
+        this.sendHello();
+    }
+
+    private sendHello(): void {
+        this.send(
+            clientMsg({
+                type: 'room:hello',
+                ...this.identity,
+                ...(this.facilitatorKey ? { facilitatorKey: this.facilitatorKey } : {}),
+            }),
+        );
     }
 
     close(): void {
@@ -116,7 +135,7 @@ export class RoomClient extends Emitter<RoomClientEvents> {
 
     private readonly onOpen = (): void => {
         this.hasConnected = true;
-        this.send(clientMsg({ type: 'room:hello', ...this.identity }));
+        this.sendHello();
         this.setStatus('open');
     };
 
@@ -145,6 +164,8 @@ export class RoomClient extends Emitter<RoomClientEvents> {
                 return this.emit('presence', m);
             case 'card:updated':
                 return this.emit('card', m);
+            case 'batch:released':
+                return this.emit('batch', m);
             case 'player:cursor':
                 return this.emit('cursor', m);
             case 'error':

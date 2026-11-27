@@ -61,7 +61,7 @@ async function copyLink(): Promise<void> {
     </div>
 
     <p
-        class="hud-panel pointer-events-none absolute bottom-3 left-3 hidden px-3 py-1.5 text-xs text-muted-foreground md:block"
+        class="hud-panel pointer-events-none absolute right-3 bottom-3 hidden max-w-xs px-3 py-1.5 text-xs text-muted-foreground xl:block"
     >
         Arrastra el papel para moverte · rueda o pellizco para hacer zoom · arrastra una tarjeta
         para moverla

@@ -50,3 +50,28 @@ describe('parseJson', () => {
         expect(parseJson('{nope')).toBeUndefined();
     });
 });
+
+describe('batch messages', () => {
+    it('accepts batch:release with a non-negative integer', () => {
+        expect(
+            clientMessageSchema.safeParse(clientMsg({ type: 'batch:release', batch: 0 })).success,
+        ).toBe(true);
+        expect(
+            clientMessageSchema.safeParse({ v: 1, type: 'batch:release', batch: -1 }).success,
+        ).toBe(false);
+        expect(
+            clientMessageSchema.safeParse({ v: 1, type: 'batch:release', batch: 1.5 }).success,
+        ).toBe(false);
+    });
+
+    it('does not let clients pick their own role in hello', () => {
+        const parsed = clientMessageSchema.parse({
+            v: 1,
+            type: 'room:hello',
+            name: 'Eve',
+            color: '#000000',
+            role: 'facilitator',
+        });
+        expect(parsed).not.toHaveProperty('role');
+    });
+});

@@ -52,6 +52,21 @@ export class CardView extends Container {
         title.position.set(22, 26);
 
         this.addChild(this.shadow, this.lockRing, body, band, title);
+
+        if (visual.label) {
+            const label = new Text({
+                text: visual.label,
+                style: {
+                    fontFamily: 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif',
+                    fontSize: 14,
+                    fontWeight: '600',
+                    fill: 0x3a2d1f,
+                },
+            });
+            label.alpha = 0.55;
+            label.position.set(22, CARD_SIZE.height - 34);
+            this.addChild(label);
+        }
     }
 
     /** Sets the authoritative pose. `instant` skips easing (initial state, local drag). */

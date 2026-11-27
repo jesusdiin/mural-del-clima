@@ -35,10 +35,15 @@ export const cardStateSchema = z.object({
 });
 export type CardState = z.infer<typeof cardStateSchema>;
 
+export const roleSchema = z.enum(['facilitator', 'participant']);
+export type Role = z.infer<typeof roleSchema>;
+
+/** Role is always assigned by the server, never taken from the client. */
 export const participantSchema = z.object({
     id: idSchema,
     name: participantNameSchema,
     color: colorSchema,
+    role: roleSchema,
 });
 export type Participant = z.infer<typeof participantSchema>;
 

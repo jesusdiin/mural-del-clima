@@ -22,7 +22,11 @@ async function createRoom(env: Cloudflare.Env): Promise<Response> {
         const stub = await getServerByName(env.MuralRoom, code);
         const res = await stub.fetch(new Request('https://room/init', { method: 'POST' }));
         if (res.status === 201) {
-            return new Response(JSON.stringify({ code }), { status: 201, headers: JSON_HEADERS });
+            const { facilitatorKey } = await res.json<{ facilitatorKey: string }>();
+            return new Response(JSON.stringify({ code, facilitatorKey }), {
+                status: 201,
+                headers: JSON_HEADERS,
+            });
         }
     }
     return new Response(JSON.stringify({ error: 'could_not_allocate' }), {

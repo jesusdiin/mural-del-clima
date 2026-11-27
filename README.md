@@ -1,11 +1,13 @@
 # Mural — Climate Fresk Multiplayer (fase 1)
 
 Webapp multijugador para construir murales colaborativos en tiempo real. Esta fase contiene la
-base del proyecto y un prototipo que valida la arquitectura: dos o más clientes en una sala,
-moviendo las mismas tarjetas sobre un mural de papel kraft, con presencia y reconexión.
+base del proyecto y un prototipo que valida la arquitectura: un **facilitador** crea la sala y
+reparte **5 lotes de tarjetas** en orden; los **participantes** las acomodan sobre un mural de
+papel kraft en tiempo real, con presencia y reconexión.
 
-> Estado: prototipo técnico. No incluye todavía avatares, facilitación, dibujo, autenticación
-> real ni contenido del Climate Fresk. Ver [Limitaciones](#limitaciones-actuales).
+> Estado: prototipo técnico. No incluye todavía avatares, controles de sesión (pausa, fin),
+> dibujo, autenticación real ni contenido del Climate Fresk (las 25 tarjetas son genéricas).
+> Ver [Limitaciones](#limitaciones-actuales).
 
 ## Estructura
 
@@ -57,15 +59,19 @@ También se pueden lanzar por separado: `npm run dev -w mural-back` y `npm run d
 
 ### Probar con dos clientes
 
-1. Abre `http://localhost:5173`, escribe tu nombre y pulsa **Crear sala**.
+1. Abre `http://localhost:5173`, escribe tu nombre, elige **Facilitar** y pulsa **Crear sala**.
+   El mural empieza vacío.
 2. Pulsa **Invitar** para copiar el enlace (o anota el código de 6 caracteres).
-3. Abre el enlace en otra ventana **de incógnito o de otro navegador** (las preferencias se
-   guardan en `localStorage`), o únete con el código desde la portada.
-4. Verás el contador de participantes en 2 y el cursor del otro participante. Arrastra una
-   tarjeta en una ventana y se moverá en la otra; mientras alguien la sujeta aparece con un
-   contorno de su color y nadie más puede cogerla.
-5. Para probar la reconexión, detén `wrangler dev` y vuelve a arrancarlo: el indicador pasa a
-   _Reconectando…_ y después a _En línea_, y las posiciones se conservan.
+3. Abre el enlace en otra ventana **de incógnito o de otro navegador** (la clave de facilitador
+   y las preferencias se guardan en `localStorage`), o elige **Participar** en la portada y
+   únete con el código. Entrar por enlace siempre es como participante.
+4. El participante ve "Esperando a que … suelte el primer lote" y al facilitador con una
+   corona. El facilitador pulsa **Soltar lote 1**: las 5 tarjetas entran repartidas en una pila
+   en el borde izquierdo del mural, en ambas ventanas.
+5. Cualquiera arrastra tarjetas y se mueven en la otra ventana; mientras alguien sujeta una,
+   aparece con un contorno de su color y nadie más puede cogerla. Repite hasta el lote 5.
+6. Para probar la reconexión, detén `wrangler dev` y vuelve a arrancarlo: el indicador pasa a
+   _Reconectando…_ y después a _En línea_; se conservan posiciones, lotes y el rol.
 
 ## Comandos
 
@@ -105,20 +111,24 @@ También se pueden lanzar por separado: `npm run dev -w mural-back` y `npm run d
 
 ## Limitaciones actuales
 
-- **Identidad anónima y no verificada**: el id de participante lo genera el cliente por carga de
-  página. No hay roles; cualquiera en la sala puede mover cualquier tarjeta libre.
+- **Identidad anónima**: el id de participante lo genera el cliente por carga de página. El rol
+  de facilitador sí se verifica en el servidor, pero depende de una clave guardada en el
+  navegador de quien creó la sala: si se pierde (otro dispositivo, borrar datos), se pierde el
+  rol. Cualquiera puede mover cualquier tarjeta ya repartida.
+- Los lotes solo avanzan; no se pueden retirar ni reordenar.
 - Cualquiera con un código válido de una sala creada puede entrar. `POST /api/rooms` no tiene
   rate limit todavía.
 - Supabase y Drizzle están configurados pero no participan en el flujo realtime; R2 solo está
   declarado (comentado) en `wrangler.jsonc`.
 - Hibernación de Durable Objects desactivada (más simple; menos eficiente con salas inactivas).
-- Una sola plantilla demo con tarjetas genéricas; sin rotación desde la UI (el protocolo ya la soporta).
+- Una sola plantilla demo (5 lotes × 5 tarjetas genéricas); sin rotación desde la UI (el protocolo ya la soporta).
 - El hook de diagnóstico `window.__mural` existe solo en desarrollo, para los tests e2e.
 
 ## Próximos pasos
 
-1. Supabase Auth: login (o invitado) en el front y verificación del JWT (JWKS) en `onBeforeConnect`.
-2. Roles facilitador/participante validados en el servidor; ciclo de sesión (`session:*`).
+1. Supabase Auth: login (o invitado) en el front y verificación del JWT (JWKS) en
+   `onBeforeConnect`; el rol de facilitador pasa a vincularse al usuario en vez de a una clave.
+2. Ciclo de sesión del facilitador (`session:start|pause|resume|finish`) y gestión de participantes.
 3. Persistir sesiones y snapshots en Postgres (Drizzle vía Hyperdrive) además del storage del DO.
 4. Plantillas reales y lotes (`batch:*`), conexiones causales, dibujo.
 5. Avatares y espacio compartido; activar hibernación con estado en attachments.

@@ -2,18 +2,20 @@
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowRight, Plus } from '@lucide/vue';
-import { participantNameSchema, roomCodeSchema } from '@mural/shared';
+import { participantNameSchema, roomCodeSchema, type Role } from '@mural/shared';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { createRoom, roomExists } from '@/multiplayer/rooms-api';
 import { usePreferencesStore } from '@/stores/preferences';
 import ColorPicker from './ColorPicker.vue';
 import PaperStack from './PaperStack.vue';
+import RolePicker from './RolePicker.vue';
 
 const router = useRouter();
 const route = useRoute();
 const prefs = usePreferencesStore();
 
+const role = ref<Role>('participant');
 const joinCode = ref('');
 const busy = ref<'create' | 'join' | null>(null);
 const error = ref<string | null>(
@@ -74,8 +76,8 @@ async function onJoin(): Promise<void> {
                     Construyamos el mural <span class="marker">juntos</span>.
                 </h1>
                 <p class="max-w-md text-muted-foreground">
-                    Crea una sala, comparte el código y mueve las tarjetas sobre el papel en tiempo
-                    real con tu grupo.
+                    Quien facilita crea la sala y reparte los lotes de tarjetas; el grupo las
+                    acomoda sobre el papel en tiempo real.
                 </p>
             </header>
 
@@ -98,7 +100,13 @@ async function onJoin(): Promise<void> {
 
                 <div class="h-px bg-border" />
 
+                <div class="flex flex-col gap-2">
+                    <span class="text-sm font-semibold">¿Cómo entras?</span>
+                    <RolePicker v-model="role" />
+                </div>
+
                 <Button
+                    v-if="role === 'facilitator'"
                     size="lg"
                     variant="accent"
                     :disabled="busy !== null || !nameValid"
@@ -108,7 +116,7 @@ async function onJoin(): Promise<void> {
                     <Plus /> {{ busy === 'create' ? 'Creando…' : 'Crear sala' }}
                 </Button>
 
-                <form class="flex gap-2" @submit.prevent="onJoin">
+                <form v-else class="flex gap-2" @submit.prevent="onJoin">
                     <Input
                         v-model="joinCode"
                         placeholder="CÓDIGO"
@@ -119,7 +127,12 @@ async function onJoin(): Promise<void> {
                         class="font-mono tracking-[0.3em] uppercase"
                         data-testid="join-code"
                     />
-                    <Button type="submit" variant="outline" :disabled="busy !== null || !nameValid">
+                    <Button
+                        type="submit"
+                        variant="accent"
+                        :disabled="busy !== null || !nameValid"
+                        data-testid="join-room"
+                    >
                         Unirse <ArrowRight />
                     </Button>
                 </form>

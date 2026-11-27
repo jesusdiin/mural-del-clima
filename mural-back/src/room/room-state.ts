@@ -1,4 +1,6 @@
 import {
+    batchCount,
+    cardsOfBatch,
     clampToMural,
     MURAL_BOUNDS,
     type CardState,
@@ -7,48 +9,100 @@ import {
 } from '@mural/shared';
 
 export type CommandResult = { ok: true; card: CardState } | { ok: false; code: ErrorCode };
+export type BatchResult =
+    { ok: true; batch: number; cards: CardState[] } | { ok: false; code: ErrorCode };
+
+/** Persisted form of a room. Locks are never persisted. */
+export interface RoomSnapshot {
+    releasedBatches: number;
+    cards: CardState[];
+}
+
+/** Dealing area: one slot per batch in a column along the left edge of the mural. */
+const DEAL = { x: 230, top: 330, slotHeight: 460, fanX: 16, fanY: 10, fanRotation: 0.035 } as const;
+
+/** Where card `index` of batch `batch` lands when the batch is released. */
+export function dealPosition(
+    batch: number,
+    index: number,
+    total: number,
+): { x: number; y: number; rotation: number } {
+    const centred = index - (total - 1) / 2;
+    return {
+        x: DEAL.x + index * DEAL.fanX,
+        y: Math.min(DEAL.top + batch * DEAL.slotHeight + index * DEAL.fanY, MURAL_BOUNDS.height),
+        rotation: centred * DEAL.fanRotation,
+    };
+}
 
 /**
- * Authoritative card state of a room. Pure and synchronous so it can be unit tested
- * without a Durable Object. The server class owns I/O; this class owns the rules.
+ * Authoritative state of a room: which batches are out and where every released card is.
+ * Pure and synchronous so it can be unit tested without a Durable Object.
+ * Unreleased cards are not in `cards` at all, so they cannot be grabbed or leaked.
  */
 export class RoomState {
     private readonly cards = new Map<string, CardState>();
     private topZ = 0;
+    private released: number;
+    readonly batchCount: number;
     seq = 0;
 
-    private constructor(cards: CardState[]) {
-        for (const card of cards) {
-            this.cards.set(card.id, { ...card });
+    private constructor(
+        private readonly template: MuralTemplate,
+        snapshot: RoomSnapshot,
+    ) {
+        this.batchCount = batchCount(template);
+        this.released = Math.min(snapshot.releasedBatches, this.batchCount);
+        for (const card of snapshot.cards) {
+            this.cards.set(card.id, { ...card, lockedBy: null });
             this.topZ = Math.max(this.topZ, card.z);
         }
     }
 
-    /** Lays the template cards out in a loose grid near the centre of the mural. */
-    static fromTemplate(template: MuralTemplate): RoomState {
-        const cols = 4;
-        const gapX = 260;
-        const gapY = 340;
-        const originX = MURAL_BOUNDS.width / 2 - ((cols - 1) * gapX) / 2;
-        const originY = MURAL_BOUNDS.height / 2 - gapY / 2;
-        const cards = template.cards.map((card, i) => ({
-            id: card.id,
-            x: originX + (i % cols) * gapX,
-            y: originY + Math.floor(i / cols) * gapY,
-            rotation: 0,
-            z: i,
-            lockedBy: null,
-        }));
-        return new RoomState(cards);
+    /** A fresh room: empty mural, nothing released. */
+    static create(template: MuralTemplate): RoomState {
+        return new RoomState(template, { releasedBatches: 0, cards: [] });
     }
 
-    /** Restores persisted placement; locks never survive a restart. */
-    static fromSnapshot(cards: CardState[]): RoomState {
-        return new RoomState(cards.map((card) => ({ ...card, lockedBy: null })));
+    /** Restores persisted state; locks never survive a restart. */
+    static fromSnapshot(template: MuralTemplate, snapshot: RoomSnapshot): RoomState {
+        return new RoomState(template, snapshot);
     }
 
-    snapshot(): CardState[] {
-        return [...this.cards.values()].map((card) => ({ ...card }));
+    get releasedBatches(): number {
+        return this.released;
+    }
+
+    snapshot(): RoomSnapshot {
+        return {
+            releasedBatches: this.released,
+            cards: [...this.cards.values()].map((card) => ({ ...card })),
+        };
+    }
+
+    cardList(): CardState[] {
+        return this.snapshot().cards;
+    }
+
+    /** Releases the next batch. Batches go out strictly in order. */
+    releaseBatch(batch: number): BatchResult {
+        if (batch >= this.batchCount) return { ok: false, code: 'not_found' };
+        if (batch !== this.released) return { ok: false, code: 'out_of_order' };
+
+        const templateCards = cardsOfBatch(this.template, batch);
+        const cards = templateCards.map((tc, i) => {
+            const card: CardState = {
+                id: tc.id,
+                ...dealPosition(batch, i, templateCards.length),
+                z: ++this.topZ,
+                lockedBy: null,
+            };
+            this.cards.set(card.id, card);
+            return { ...card };
+        });
+        this.released++;
+        this.seq++;
+        return { ok: true, batch, cards };
     }
 
     grab(cardId: string, by: string): CommandResult {

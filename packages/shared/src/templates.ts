@@ -20,15 +20,30 @@ export const muralTemplateSchema = z.object({
 });
 export type MuralTemplate = z.infer<typeof muralTemplateSchema>;
 
-const palette = ['#f6e7b0', '#cfe8d5', '#f4c9c0', '#c9dcf2', '#e6d4f0', '#f2d7a6'];
+/** One colour per batch, so each batch reads as a set on the mural. */
+const BATCH_COLORS = ['#f6e7b0', '#cfe8d5', '#f4c9c0', '#c9dcf2', '#e6d4f0'];
+const BATCHES = 5;
+const CARDS_PER_BATCH = 5;
 
 export const DEMO_TEMPLATE: MuralTemplate = {
     id: 'demo',
     name: 'Prototype demo',
-    cards: Array.from({ length: 8 }, (_, i) => ({
-        id: `card-${i + 1}`,
-        title: `Card ${i + 1}`,
-        color: palette[i % palette.length] ?? '#f6e7b0',
-        batch: 0,
-    })),
+    cards: Array.from({ length: BATCHES * CARDS_PER_BATCH }, (_, i) => {
+        const batch = Math.floor(i / CARDS_PER_BATCH);
+        return {
+            id: `card-${i + 1}`,
+            title: `Card ${i + 1}`,
+            color: BATCH_COLORS[batch] ?? '#f6e7b0',
+            batch,
+        };
+    }),
 };
+
+/** Number of batches in a template (batches are numbered 0..n-1 without gaps). */
+export function batchCount(template: MuralTemplate): number {
+    return template.cards.reduce((max, card) => Math.max(max, card.batch + 1), 0);
+}
+
+export function cardsOfBatch(template: MuralTemplate, batch: number): TemplateCard[] {
+    return template.cards.filter((card) => card.batch === batch);
+}

@@ -20,6 +20,8 @@ interface DragState {
 }
 
 const DESK_COLOR = 0xe7dfcf;
+const DEAL_DISTANCE = 700;
+const DEAL_STAGGER = 160;
 
 function hexToNumber(hex: string): number {
     return Number.parseInt(hex.replace('#', ''), 16);
@@ -31,6 +33,7 @@ function hexToNumber(hex: string): number {
  */
 export class MuralEngine extends Emitter<MuralEngineEvents> {
     private readonly cards = new Map<string, CardView>();
+    private visuals = new Map<string, CardVisual>();
     private readonly participants = new Map<string, ParticipantVisual>();
     private readonly cardLayer = new Container({ sortableChildren: true });
     private readonly cursorLayer = new CursorLayer();
@@ -119,23 +122,46 @@ export class MuralEngine extends Emitter<MuralEngineEvents> {
         }
     }
 
+    /** Registers what every card looks like. Only placed cards are drawn. */
+    setCardVisuals(visuals: CardVisual[]): void {
+        this.visuals = new Map(visuals.map((v) => [v.id, v]));
+    }
+
     /** Replaces the full card set (initial state and after reconnection). */
-    setCards(visuals: CardVisual[], placements: CardPlacement[]): void {
+    setCards(placements: CardPlacement[]): void {
         this.cancelDrag();
         for (const card of this.cards.values()) card.destroy({ children: true });
         this.cards.clear();
+        for (const placement of placements) this.addCard(placement);
+    }
 
-        const byId = new Map(visuals.map((v) => [v.id, v]));
-        for (const placement of placements) {
-            const visual = byId.get(placement.id);
-            if (!visual) continue;
-            const card = new CardView(visual);
-            card.on('pointerdown', (e) => this.startDrag(card, e));
-            card.on('pointerupoutside', () => this.endDrag());
-            this.cards.set(card.cardId, card);
-            this.cardLayer.addChild(card);
-            this.applyPlacement(placement, true);
-        }
+    /**
+     * Adds newly released cards with a dealing animation: each card slides in from
+     * beyond the left edge to its spot, staggered, using the regular easing.
+     */
+    addCards(placements: CardPlacement[]): void {
+        placements.forEach((placement, i) => {
+            const card = this.addCard(placement);
+            if (!card) return;
+            card.position.set(placement.x - DEAL_DISTANCE - i * DEAL_STAGGER, placement.y);
+            card.rotation = placement.rotation - 0.4;
+        });
+    }
+
+    cardCount(): number {
+        return this.cards.size;
+    }
+
+    private addCard(placement: CardPlacement): CardView | null {
+        const visual = this.visuals.get(placement.id);
+        if (!visual || this.cards.has(placement.id)) return null;
+        const card = new CardView(visual);
+        card.on('pointerdown', (e) => this.startDrag(card, e));
+        card.on('pointerupoutside', () => this.endDrag());
+        this.cards.set(card.cardId, card);
+        this.cardLayer.addChild(card);
+        this.applyPlacement(placement, true);
+        return card;
     }
 
     /** Applies an authoritative placement coming from the server. */

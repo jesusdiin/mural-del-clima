@@ -35,13 +35,29 @@
 - **MuralRoom** (Durable Object) es la autoridad: valida, autoriza, aplica y difunde. La lógica
   de negocio vive en `RoomState`, que es pura y se testea sin Workers.
 
+## Roles y lotes
+
+- **Facilitador = quien crea la sala.** `POST /api/rooms` genera una clave aleatoria de 32 bytes;
+  el DO guarda solo su hash SHA-256 y devuelve la clave una única vez. El cliente la guarda en
+  `localStorage` por sala y la envía en `room:hello` (no en la URL, para que no quede en logs).
+  El servidor compara hashes en tiempo constante y asigna `role`; el cliente nunca elige su rol.
+- La verificación es asíncrona, así que los mensajes de cada conexión se procesan en una cola
+  (cadena de promesas): ningún mensaje se adelanta a su `hello`.
+- **Lotes**: la plantilla define 5 lotes de 5 tarjetas. `RoomState` solo contiene las tarjetas
+  repartidas: las de lotes futuros no se envían, no se pueden coger y no ocupan el mural.
+  `batch:release` exige rol facilitador y que sea el siguiente lote; las tarjetas se apilan en
+  abanico en una ranura por lote en el borde izquierdo y se difunden con `batch:released`. El
+  cliente las anima entrando desde fuera del mural.
+- El HUD (`BatchPanel`) muestra el progreso a todos y el botón de soltar solo al facilitador;
+  esa visibilidad es cosmética: la autorización está en el servidor.
+
 ## Tipos de estado
 
-| Tipo         | Ejemplos                                              | Dónde vive                                          | Durabilidad |
-| ------------ | ----------------------------------------------------- | --------------------------------------------------- | ----------- |
-| Efímero      | cursores, posiciones intermedias de un arrastre       | solo se difunde                                     | ninguna     |
-| Autoritativo | posición/rotación/z de tarjetas, locks, participantes | memoria del DO                                      | vida del DO |
-| Persistente  | snapshot de tarjetas (sin locks)                      | storage SQLite del DO, guardado con debounce de 1 s | permanente  |
+| Tipo         | Ejemplos                                                                        | Dónde vive                                          | Durabilidad |
+| ------------ | ------------------------------------------------------------------------------- | --------------------------------------------------- | ----------- |
+| Efímero      | cursores, posiciones intermedias de un arrastre                                 | solo se difunde                                     | ninguna     |
+| Autoritativo | lotes repartidos, posición/rotación/z de tarjetas, locks, participantes y roles | memoria del DO                                      | vida del DO |
+| Persistente  | `{ releasedBatches, cards }` (sin locks) y hash de la clave de facilitador      | storage SQLite del DO, tarjetas con debounce de 1 s | permanente  |
 
 Postgres (Drizzle) será la capa persistente de sesiones, participantes y snapshots en fases
 siguientes; el esquema inicial está en `mural-back/src/db/schema.ts`.
@@ -74,10 +90,11 @@ siguientes; el esquema inicial está en `mural-back/src/db/schema.ts`.
 - Tamaño máximo de mensaje 4 KB; rate limit por conexión (token bucket 80 / 50 por segundo).
 - El emisor (`by`) lo pone el servidor a partir de la conexión, nunca del payload.
 - Solo el dueño del lock puede mover/soltar una tarjeta; coordenadas recortadas al mural.
+- Solo el facilitador (clave verificada por hash) puede repartir lotes, y solo en orden.
 - Códigos de sala generados en el servidor con CSPRNG; formato validado en router, landing,
   Worker y DO. Unirse a un código no creado se rechaza.
 - `ALLOWED_ORIGINS` restringe orígenes del navegador en producción.
-- El front solo podrá usar la clave anon de Supabase. Pendiente: verificación de JWT y roles.
+- El front solo podrá usar la clave anon de Supabase. Pendiente: verificación de JWT y vincular el rol a un usuario autenticado.
 
 ## Decisiones
 

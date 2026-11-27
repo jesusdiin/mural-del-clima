@@ -6,13 +6,14 @@ import { Button } from '@/components/ui/button';
 import { useMuralEngine } from '@/composables/useMuralEngine';
 import { useRoom } from '@/multiplayer/useRoom';
 import { useRoomUiStore } from '@/stores/room-ui';
+import BatchPanel from './BatchPanel.vue';
 import RoomHud from './RoomHud.vue';
 
 const props = defineProps<{ code: RoomCode }>();
 
 const host = ref<HTMLElement | null>(null);
 const { engine, error: engineError } = useMuralEngine(host);
-useRoom(props.code, engine);
+const { releaseNextBatch } = useRoom(props.code, engine);
 
 const ui = useRoomUiStore();
 const blocking = computed(() => {
@@ -39,6 +40,7 @@ const blocking = computed(() => {
     <main class="relative h-full w-full overflow-hidden">
         <div ref="host" class="absolute inset-0 touch-none" data-testid="mural-canvas" />
         <RoomHud />
+        <BatchPanel @release="releaseNextBatch" />
         <div v-if="blocking" class="absolute inset-0 grid place-items-center bg-background/80 p-6">
             <div
                 class="flex max-w-sm flex-col items-center gap-3 rounded-xl border bg-card p-6 text-center"
